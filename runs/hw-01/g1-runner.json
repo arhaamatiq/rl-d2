@@ -3,7 +3,7 @@
   "repository_commit": "e93c49267a7b6b905c6666c8c70668f8ee7ac397",
   "image": {
     "archive_url": "https://github.com/arhaamatiq/rl-d2/releases/download/hw-01/submission.tar",
-    "sha256": "da39aaaa30e1c65419a78546bd8c8df7e7f88217489bbd77d45282451e6542f1"
+    "sha256": "cffc7aca9be6fb513b50f05e6a92dc34aa17d03bcaed8a25604a620801528dd8"
   },
   "required_sensors": [
     "joint_state",
