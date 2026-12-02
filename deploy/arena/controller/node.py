@@ -50,6 +50,7 @@ class Rld2Controller(Node):
     self.core = ControllerCore(BUNDLE_DIR, schedule=pick_schedule())
     self.session_id = None
     self.arming = None
+    self.next_arm_time = 0.0  # a refused arm request is retried once a second, not every tick
     self.sequence = 0
     self.done = False
     self.published = 0
@@ -146,12 +147,15 @@ class Rld2Controller(Node):
       result = self.arming.result()
       self.arming = None
       if result is None or not result.success or not result.message:
-        print("[rld2] arm refused: %s" % (getattr(result, "message", None) or "no reply"), flush=True)
+        print("[rld2] arm refused: %s. Retrying in 1 s."
+              % (getattr(result, "message", None) or "no reply"), flush=True)
+        self.next_arm_time = time.monotonic() + 1.0
         return
       self.session_id = result.message
       self.core.armed()
       return
-    if self.core.wants_arm() and self.arm_client.service_is_ready():
+    if (self.core.wants_arm() and time.monotonic() >= self.next_arm_time
+        and self.arm_client.service_is_ready()):
       self.arming = self.arm_client.call_async(Trigger.Request())
 
   # ---- reporting --------------------------------------------------------------------

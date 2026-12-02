@@ -25,6 +25,13 @@ The 3x target was not reached; this is the best result that passed the rules.
 checkpoint at 4.4 min) falls after the push; Track A (right) keeps walking.
 [video](videos/minute_4p75.mp4)*
 
+> **Branch `hardware`: from speedrun to a real robot.** This branch adds a second
+> track on top of the result below: a policy retrained on deployable inputs and the
+> robot's actual gains, packaged for a real 29-DoF Unitree G1 behind HIM Arena's
+> safety interface. Start at [`docs/hardware/README.md`](docs/hardware/README.md);
+> the first submission is in [`runs/hw-01/`](runs/hw-01/README.md). Nothing in the
+> speedrun below was changed (tag `v1-speedrun`).
+
 ## The bar
 
 A checkpoint "walks robustly" when, evaluated offline with fixed seeds, it

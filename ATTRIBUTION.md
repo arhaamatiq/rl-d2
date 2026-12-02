@@ -35,6 +35,16 @@ The first mirrors the stock training loop so the baseline measures the unmodifie
 algorithm; the second is a CUDA-graph version of the PPO update that is checked for
 numerical parity against the original (`tests/test_graphed_ppo_parity.py`).
 
+## Hardware track (branch `hardware`)
+
+| Source | License | Use here |
+| --- | --- | --- |
+| unitree_rl_mjlab, commit `f954f6e` (https://github.com/unitreerobotics/unitree_rl_mjlab) | Apache-2.0 | `src/rl_d2/hw/mdp.py` ports its gait-clock observation and its `feet_gait`, `stand_still`, `body_orientation_l2`, `feet_clearance` and `foot_height` terms; `src/rl_d2/hw/env_cfg.py` follows its `Unitree-G1-Flat` observation set, reward set and weights, and its `HOME_KEYFRAME` default pose. Changes are listed in `docs/hardware/DECISIONS.md` (H3, H4, H6, H8). |
+| HIM Arena G1 builder kit `e93c492-v1` (https://arena.himrobotics.com/docs/g1-policy-checks) | none stated; third-party notices inside | Not redistributed. `deploy/arena/fetch_kit.sh` downloads it by URL and sha256. The image build copies its `ros2/him_safety_interfaces` message package into the image, as its template Dockerfile does; `deploy/arena/Dockerfile` and `controller/node.py` follow its `template/Dockerfile` and `template/policy.py`. The joint order, limits and gains in `src/rl_d2/hw/spec.py` are facts taken from its `hardware_constants.py` and `g1_type5.template.json`. |
+| Unitree G1 MJCF and meshes inside the kit (MuJoCo Menagerie) | BSD-3-Clause (Unitree) | Used in place from the fetched kit by the test harness and the trace renderer. Not copied. |
+| NVIDIA GR00T Whole-Body-Control balance model inside the kit | see the kit's `examples/policies/walker/LICENSE` | Run by the kit's own startup controller during its simulation. Not copied, not part of the submitted image. |
+| ROS 2 Foxy base image (`ros:foxy-ros-base`) | Apache-2.0 and others | Base of the submitted container image. |
+
 ## Related work
 
 Holosoma (https://github.com/amazon-far/holosoma) is a humanoid training framework
