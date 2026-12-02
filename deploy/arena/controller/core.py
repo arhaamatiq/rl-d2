@@ -41,10 +41,10 @@ Behaviour
           projected into the range whose PD demand is at most
           ``torque_fraction`` of the rating: the host's own rule applied a step
           earlier and a notch tighter, to leave room for the joint moving
-          before the command arrives. Ankle pitch only: no other joint asked
-          for more than its rating in any simulated session, and limiting hips
-          and knees the same way takes torque away exactly when a stumbling
-          robot needs it (DECISIONS H21).
+          before the command arrives. Ankle pitch only: that is where the
+          requests were, and it changes nothing else about a controller that
+          had already passed every test (DECISIONS H21 has the comparison with
+          a budget on every joint).
   SAFE    Latched. Entered on a tilt past ``tilt_limit`` or non-finite input. Every
           joint target follows the measured joint angle with zero target velocity,
           which under the host's gains is pure damping: no policy output, no
