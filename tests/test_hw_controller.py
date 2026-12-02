@@ -16,8 +16,10 @@ from controller.core import (  # noqa: E402
   PREARM,
   SAFE,
   SCHEDULES,
+  TORQUE_REQUEST_FRACTION,
   ControllerCore,
   projected_gravity,
+  torque_request_fractions,
 )
 
 
@@ -381,36 +383,75 @@ def host_demand(core, frame, s):
   return np.abs(np.asarray(core.kp) * (np.asarray(frame["q"]) - q) - np.asarray(core.kd) * dq)
 
 
-def test_no_ankle_target_asks_for_more_torque_than_the_budget(tmp_path):
+def test_torque_budget_covers_every_joint_and_is_tighter_at_the_ankles(tmp_path):
+  core, _, _ = make(tmp_path)
+  fractions = dict(zip(spec.JOINT_NAMES, core.torque_fractions, strict=True))
+  assert len(fractions) == 29 and all(math.isfinite(f) for f in fractions.values())
+  for name, fraction in fractions.items():
+    assert fraction == (0.8 if "ankle_pitch" in name else TORQUE_REQUEST_FRACTION), name
+  assert TORQUE_REQUEST_FRACTION <= 1.0  # never ask any joint for more than its rating
+  # The sensitivity override: named joints, a default, and 0 for "no limit".
+  other = dict(zip(spec.JOINT_NAMES, torque_request_fractions(spec.JOINT_NAMES, "default=0,knee=0.9"), strict=True))
+  assert other["left_knee_joint"] == 0.9 and math.isinf(other["left_ankle_pitch_joint"])
+
+
+def test_no_submitted_target_asks_for_more_torque_than_its_budget(tmp_path):
   core, clock, _ = make(tmp_path)
   arm(core, clock)
   rating = np.asarray(spec.HOST_MAX_TORQUE)
   low = np.asarray([lo for lo, _ in spec.HOST_POSITION_LIMITS])
   high = np.asarray([hi for _, hi in spec.HOST_POSITION_LIMITS])
-  ankles = [i for i, name in enumerate(spec.JOINT_NAMES) if "ankle_pitch" in name]
-  assert list(np.nonzero(core.torque_joints)[0]) == ankles  # the budget covers ankle pitch, nothing else
   rng = np.random.default_rng(0)
   s = state(control_ready=True)
-  others_over = 0
+  unprojected_over = 0
   for step in range(600):
     # A robot thrown around: joints far from the default pose and moving fast, so the
     # zero bundle's targets (the default pose) would need several times the rating.
     q = np.clip(np.asarray(spec.DEFAULT_POSE) + rng.uniform(-0.8, 0.8, size=29), low, high)
     s = dict(s, q=list(q), dq=list(rng.uniform(-6.0, 6.0, size=29)))
+    wanted = dict(q=list(spec.DEFAULT_POSE))  # what the zero-action policy asks for
+    unprojected_over += int(np.any(host_demand(core, wanted, s)[:15] > rating[:15]))
     frame = core.step(s)
     clock.t += 0.02
     assert frame is not None
     target = np.asarray(frame["q"])
     assert np.all(target >= low - 1e-9) and np.all(target <= high + 1e-9)
     demand = host_demand(core, frame, s)
-    for i in ankles:
-      # Wherever the position limits leave room, the request is inside the torque budget.
-      at_limit = abs(target[i] - low[i]) < 1e-9 or abs(target[i] - high[i]) < 1e-9
-      assert demand[i] <= core.torque_fraction * rating[i] + 1e-6 or at_limit, step
-    others_over += int(np.any(np.delete(demand, ankles) > np.delete(rating, ankles)))
+    # Wherever the position limits leave room, every joint's request is inside its budget.
+    at_limit = (np.abs(target - low) < 1e-9) | (np.abs(target - high) < 1e-9)
+    assert np.all((demand <= core.torque_fractions * rating + 1e-6) | at_limit), step
+  assert unprojected_over > 0  # the test would mean nothing if the raw targets were already fine
   assert core.status()["torque_limited_steps"] > 0
-  assert core.status()["torque_limited_joints"] == ["left_ankle_pitch", "right_ankle_pitch"]
-  assert others_over > 0  # the other joints are deliberately left to the host's own clip
+
+
+def test_safe_hold_stays_inside_the_torque_budget(tmp_path):
+  core, clock, _ = make(tmp_path)
+  arm(core, clock)
+  run(core, clock, state(control_ready=True), 5)
+  q = np.asarray(spec.DEFAULT_POSE, dtype=float)
+  dq = np.zeros(29)
+  wrist = spec.JOINT_NAMES.index("left_wrist_pitch_joint")
+  dq[wrist] = 6.0  # damping alone would ask this 5 N m joint for 9 N m
+  fallen = dict(state(q=list(q), quat=tilted(1.2), control_ready=True), dq=list(dq))
+  frame = run(core, clock, fallen, 3)
+  assert core.mode == SAFE
+  rating = np.asarray(spec.HOST_MAX_TORQUE)
+  assert np.all(host_demand(core, frame, fallen) <= core.torque_fractions * rating + 1e-6)
+  others = np.delete(np.arange(29), wrist)
+  assert np.asarray(frame["q"])[others] == pytest.approx(q[others])  # everything else: follow the joint
+
+
+def test_arm_move_never_asks_a_stuck_arm_for_more_than_its_torque_budget(tmp_path):
+  core, clock, _ = make(tmp_path)
+  arm(core, clock)
+  q = list(spec.DEFAULT_POSE)
+  q[15:] = [0.0] * 14
+  s = state(q=q, control_ready=True)  # arms that do not move at all (blocked, or unpowered)
+  frame = run(core, clock, s, int(core.arm_ramp_s / 0.02) + 20)
+  rating = np.asarray(spec.HOST_MAX_TORQUE)
+  assert np.all(host_demand(core, frame, s) <= core.torque_fractions * rating + 1e-6)
+  elbow = spec.JOINT_NAMES.index("left_elbow_joint")
+  assert frame["q"][elbow] == pytest.approx(core.torque_fractions[elbow] * rating[elbow] / spec.HOST_KP[elbow])
 
 
 def test_torque_projection_leaves_ordinary_targets_alone(tmp_path):
@@ -430,7 +471,8 @@ def test_torque_projection_matches_the_hosts_rule(tmp_path):
   targets = q.copy()
   targets[ankle] = q[ankle] + 0.9  # 40 N m/rad x 0.9 rad - 2 x 3 = 30 N m; budget 0.8 x 35 = 28
   out = core._within_torque(targets, q, dq)
-  budget = core.torque_fraction * spec.HOST_MAX_TORQUE[ankle]
+  budget = 0.8 * spec.HOST_MAX_TORQUE[ankle]
+  assert core.torque_fractions[ankle] == 0.8
   # The kit's limit_torque_target: upper = q + (budget - kd (0 - dq)) / kp.
   assert out[ankle] == pytest.approx(q[ankle] + (budget + spec.HOST_KD[ankle] * 3.0) / spec.HOST_KP[ankle])
   assert np.delete(out, ankle) == pytest.approx(np.delete(targets, ankle))

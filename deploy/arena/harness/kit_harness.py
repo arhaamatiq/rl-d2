@@ -187,12 +187,13 @@ class Session:
       bundle_dir, schedule=schedule,
       log=(self.log_lines.append if quiet else None), clock=self.clock,
     )
-    # Sensitivity runs only: override the controller's torque-request fraction (0 switches it off).
-    if os.environ.get("RLD2_TORQUE_FRACTION"):
-      self.core.torque_fraction = float(os.environ["RLD2_TORQUE_FRACTION"]) or 1.0e6
-    if os.environ.get("RLD2_TORQUE_JOINTS") is not None:  # comma-separated substrings; "all" for every joint
-      keys = [k for k in os.environ["RLD2_TORQUE_JOINTS"].split(",") if k]
-      self.core.torque_joints = np.array([keys == ["all"] or any(k in n for k in keys) for n in self.core.joint_names])
+    # Sensitivity runs only: other torque-request fractions, e.g. "default=0.9,ankle_pitch=0.8"
+    # (0 lifts the limit: "default=0" is a controller with no torque budget at all).
+    if os.environ.get("RLD2_TORQUE_FRACTIONS") is not None:
+      from controller.core import torque_request_fractions
+
+      self.core.torque_fractions = np.asarray(
+        torque_request_fractions(self.core.joint_names, os.environ["RLD2_TORQUE_FRACTIONS"]), dtype=np.float64)
     self.plant = self.runner.plant
     self._apply_plant_changes()
     self.record = record

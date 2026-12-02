@@ -32,4 +32,12 @@ if [[ "${BIG:-0}" != 0 ]]; then
   h --pose standing --seeds "$BIG" --seed-start 1000 --out "$out/harness_seeds_1000_up.json" | grep -E "FAIL|^passed"
   h --pose standing --seeds "$((BIG / 2))" --seed-start 1000 --hard --out "$out/harness_seeds_hard_1000_up.json" | grep -E "FAIL|^passed"
 fi
+# Outside the matrix: the hardest pushes together with one and two extra control steps of
+# latency. Sessions do fail here; the question is how the torque budget behaves when the
+# joint state the controller saw is that much older than the one the host checks against.
+if [[ "${SENSITIVITY:-0}" != 0 ]]; then
+  mkdir -p "$out/sensitivity"
+  h --pose standing --seeds 128 --seed-start 1000 --hard --latency-ms 30 --out "$out/sensitivity/harness_seeds_hard_1000_up_latency_plus_1_step.json" | grep -E "^passed"
+  h --pose standing --seeds 128 --seed-start 1000 --hard --latency-ms 45 --out "$out/sensitivity/harness_seeds_hard_1000_up_latency_plus_2_steps.json" | grep -E "^passed"
+fi
 echo "matrix written to $out"

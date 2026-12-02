@@ -34,17 +34,16 @@ Behaviour
           ``heading_limit``. This is the heading mode the policy trained under.
           Torque: the host applies its own gains, so a position target is a
           torque request, kp x (target - q) - kd x dq. The policy was trained
-          with motor torque capped, and at the ankles it asks for more than the
-          rating at times (stopping, mostly). Arena's simulator clips such a
-          request to 90% of the rating and notes it; the kit's checker can
-          also be run to stop on it. So each ankle-pitch target is first
-          projected into the range whose PD demand is at most
-          ``torque_fraction`` of the rating: the host's own rule applied a step
-          earlier and a notch tighter, to leave room for the joint moving
-          before the command arrives. Ankle pitch only: that is where the
-          requests were, and it changes nothing else about a controller that
-          had already passed every test (DECISIONS H21 has the comparison with
-          a budget on every joint).
+          with motor torque capped, and asks for more than a joint's rating at
+          times: the ankles when stopping, a knee in a hard recovery. Arena's
+          simulator clips such a request to 90% of the rating and notes it;
+          the kit's checker can also be run to stop on it. So every target is
+          first projected into the range whose PD demand is at most
+          ``torque_fractions`` of the joint's rating, the host's own rule
+          applied a step earlier (DECISIONS H21, H22). The ankle-pitch
+          fraction is tighter than the rest because ankle requests sit at the
+          limit routinely and the joint keeps moving before the command
+          arrives.
   SAFE    Latched. Entered on a tilt past ``tilt_limit`` or non-finite input. Every
           joint target follows the measured joint angle with zero target velocity,
           which under the host's gains is pure damping: no policy output, no
@@ -103,11 +102,38 @@ HEADING_GAIN = 1.0  # 1/s
 HEADING_LIMIT = 0.3  # rad/s, the most the correction may add to the yaw-rate command
 
 # Largest PD demand a submitted target may imply, as a fraction of the joint's torque
-# rating. The host clips at 0.9 with fresher state; training capped torque at 0.765-0.9.
-TORQUE_REQUEST_FRACTION = 0.8
-# Joints the budget is applied to (substrings of joint names). See DECISIONS H21 for why
-# it is these and not all 29.
-TORQUE_REQUEST_JOINTS = ("ankle_pitch",)
+# rating (DECISIONS H21, H22). Every joint gets the first value; a joint whose name
+# contains one of the keys gets that key's value instead. The host clips every joint at
+# 0.9 with fresher state; training capped torque at 0.765-0.9.
+TORQUE_REQUEST_FRACTION = 1.0
+TORQUE_REQUEST_FRACTION_FOR = {"ankle_pitch": 0.8}
+
+
+def torque_request_fractions(joint_names, override=None):
+  """Per-joint fraction of the torque rating a submitted target may ask for.
+
+  ``override`` is for sensitivity runs: text such as ``"default=0.9,ankle_pitch=0.8"``.
+  A value of 0 means no limit for those joints.
+  """
+  default, special = TORQUE_REQUEST_FRACTION, dict(TORQUE_REQUEST_FRACTION_FOR)
+  if override is not None:
+    default, special = float("inf"), {}
+    for item in override.split(","):
+      if item.strip():
+        key, value = item.split("=")
+        fraction = float(value) if float(value) > 0.0 else float("inf")
+        if key.strip() == "default":
+          default = fraction
+        else:
+          special[key.strip()] = fraction
+  out = []
+  for name in joint_names:
+    value = default
+    for key, fraction in special.items():
+      if key in name:
+        value = fraction
+    out.append(value)
+  return out
 
 
 def schedule_duration(name):
@@ -218,8 +244,7 @@ class ControllerCore(object):
     self.heading_gain = HEADING_GAIN
     self.heading_limit = HEADING_LIMIT
     self.heading_jump = 0.5  # rad between two control steps: not a robot turning, a broken yaw
-    self.torque_fraction = TORQUE_REQUEST_FRACTION
-    self.torque_joints = np.array([any(key in name for key in TORQUE_REQUEST_JOINTS) for name in self.joint_names])
+    self.torque_fractions = np.asarray(torque_request_fractions(self.joint_names), dtype=np.float64)
     self.arm_index = [i for i, name in enumerate(self.joint_names) if i >= 15]
 
     self.gate_index = []
@@ -390,7 +415,7 @@ class ControllerCore(object):
     Same projection as the kit's ``limit_torque_target`` for a command with zero target
     velocity and zero feed-forward torque: |kp (target - q) - kd dq| <= fraction x rating.
     """
-    budget = np.where(self.torque_joints, self.torque_fraction * self.max_torque, np.inf)
+    budget = self.torque_fractions * self.max_torque
     damping = self.kd_array * dq
     lower = np.maximum(self.hard_low, q + (damping - budget) / self.kp_array)
     upper = np.minimum(self.hard_high, q + (damping + budget) / self.kp_array)
@@ -404,13 +429,18 @@ class ControllerCore(object):
       self.torque_limited_joints.update(int(i) for i in changed)
     return limited
 
-  def _hold(self, q):
+  def _hold(self, q, dq=None):
     """Targets that follow the measured joints: zero position error, so only damping acts.
 
     Clipped to the robot's hard limits, not the soft ones, so a joint resting
-    between the two is not pulled anywhere.
+    between the two is not pulled anywhere. With the joint speeds known, a joint
+    moving so fast that damping alone would ask for more than its torque budget
+    gets the budget instead.
     """
-    return self._frame(np.clip(q, self.hard_low, self.hard_high))
+    targets = np.clip(q, self.hard_low, self.hard_high)
+    if dq is not None and np.isfinite(dq).all():
+      targets = self._within_torque(targets, q, dq)
+    return self._frame(targets)
 
   def _enter_safe(self, reason):
     if self.mode != SAFE:
@@ -498,7 +528,7 @@ class ControllerCore(object):
       return None
     if self.mode == SAFE:
       # Nothing can be published before a session exists.
-      return self._hold(q) if self.arm_time is not None else None
+      return self._hold(q, dq) if self.arm_time is not None else None
     elapsed = periods * self.dt
 
     if "control_ready" in state:
@@ -524,7 +554,7 @@ class ControllerCore(object):
       del self.infer_ms[:2000]
     if not np.isfinite(action).all():
       self._enter_safe("policy produced a non-finite action")
-      return self._hold(q)
+      return self._hold(q, dq)
     self.max_abs_action = max(self.max_abs_action, float(np.max(np.abs(action))))
     action = np.clip(action, -self.action_clip, self.action_clip)
     self.last_action = action

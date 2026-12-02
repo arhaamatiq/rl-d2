@@ -78,12 +78,12 @@ def controller_schedule(name: str = "run1"):
   return SCHEDULES[name]
 
 
-def controller_torque_law() -> tuple[float, list[bool]]:
-  """(fraction of the rating, which joints) of the controller's torque projection."""
+def controller_torque_law(override: str | None = None) -> list[float]:
+  """Per-joint fraction of the rating the controller's torque projection allows."""
   sys.path.insert(0, str(REPO_ROOT / "deploy" / "arena"))
-  from controller.core import TORQUE_REQUEST_FRACTION, TORQUE_REQUEST_JOINTS
+  from controller.core import torque_request_fractions
 
-  return TORQUE_REQUEST_FRACTION, [any(key in name for key in TORQUE_REQUEST_JOINTS) for name in spec.JOINT_NAMES]
+  return torque_request_fractions(spec.JOINT_NAMES, override)
 
 
 def controller_heading_law() -> tuple[float, float]:
@@ -199,14 +199,16 @@ class Thrash:
 def run(checkpoint: Path, level: str = "stress", num_envs: int = 2048, seed: int = 9001,
         device: str = "cuda:0", pushes: bool = False, push_speed: float = 0.5,
         schedule_name: str = "run1", tail_s: float = 5.0, overrides: dict | None = None,
-        heading_hold: bool = False, torque_projection: bool = False, host_clip: bool = False) -> dict:
+        heading_hold: bool = False, torque_projection: bool = False, host_clip: bool = False,
+        torque_fractions: str | None = None) -> dict:
   schedule = controller_schedule(schedule_name)
   env, total_s = make_eval_env(level, num_envs, seed, device, tail_s, schedule, overrides)
   try:
     return evaluate(env, total_s, schedule, checkpoint, level=level, seed=seed, device=device,
                     pushes=pushes, push_speed=push_speed, schedule_name=schedule_name,
                     tail_s=tail_s, overrides=overrides, heading_hold=heading_hold,
-                    torque_projection=torque_projection, host_clip=host_clip)
+                    torque_projection=torque_projection, host_clip=host_clip,
+                    torque_fractions=torque_fractions)
   finally:
     env.close()
 
@@ -215,7 +217,8 @@ def run(checkpoint: Path, level: str = "stress", num_envs: int = 2048, seed: int
 def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, seed: int, device: str,
              pushes: bool, push_speed: float, schedule_name: str, tail_s: float,
              overrides: dict | None, heading_hold: bool = False,
-             torque_projection: bool = False, host_clip: bool = False) -> dict:
+             torque_projection: bool = False, host_clip: bool = False,
+             torque_fractions: str | None = None) -> dict:
   """One policy on an already-built evaluation env (same robots and draws for every policy)."""
   t_start = time.time()
   num_envs = env.num_envs
@@ -230,8 +233,7 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
   obs, _ = env.reset()
   gain, limit = controller_heading_law()
   yaw_ref = robot.data.heading_w.clone()  # the heading each robot starts with is its "forward"
-  fraction, projected_joints = controller_torque_law()
-  projected = torch.tensor(projected_joints, device=device)
+  fractions = torch.tensor(controller_torque_law(torque_fractions), device=device)
   slices = spec.obs_slices()
   kp_host = torch.tensor(spec.HOST_KP, device=device)
   kd_host = torch.tensor(spec.HOST_KD, device=device)
@@ -312,10 +314,10 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
         # controller.core._within_torque, batched, on the joint state the policy was shown.
         q_seen = obs["actor"][:, slices["joint_pos"][0]:slices["joint_pos"][1]] + default_pose
         dq_seen = obs["actor"][:, slices["joint_vel"][0]:slices["joint_vel"][1]]
-        budget, damping = fraction * rating, kd_host * dq_seen
+        budget, damping = fractions * rating, kd_host * dq_seen
         lower = torch.maximum(hard[:, 0], q_seen + (damping - budget) / kp_host)
         upper = torch.minimum(hard[:, 1], q_seen + (damping + budget) / kp_host)
-        target = torch.where((lower <= upper) & projected, torch.minimum(torch.maximum(target, lower), upper), target)
+        target = torch.where(lower <= upper, torch.minimum(torch.maximum(target, lower), upper), target)
         limited_steps += ((target - wanted).abs().amax(dim=1) > 1e-6).float()
       if host_clip:
         # The kit's limit_torque_target: every joint, profile gains, the host's own fresh state.
@@ -430,6 +432,8 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
     "push_speed_mps": push_speed if pushes else None,
     "heading_hold": bool(heading_hold),
     "torque_projection": bool(torque_projection),
+    "torque_fractions": ({n.replace("_joint", ""): (None if math.isinf(f) else f) for n, f in
+                          zip(spec.JOINT_NAMES, fractions.tolist(), strict=True)} if torque_projection else None),
     "host_clip": bool(host_clip),
     "torque_limited_steps_per_robot": {"p50": pct(limited_steps[survivors], 0.5),
                                        "p99": pct(limited_steps[survivors], 0.99)} if torque_projection else None,
@@ -545,6 +549,8 @@ def main() -> None:
                   help="add the deployed controller's heading correction to the yaw-rate command")
   ap.add_argument("--torque-projection", action="store_true",
                   help="limit each joint target to the deployed controller's torque budget")
+  ap.add_argument("--torque-fractions", default=None, metavar="TEXT",
+                  help='sensitivity: other controller fractions, e.g. "default=0.9,ankle_pitch=0.8" (0 = no limit)')
   ap.add_argument("--host-clip", action="store_true",
                   help="then project every target to 90%% of its rating, as Arena's host does")
   ap.add_argument("--as-deployed", action="store_true", help="all three of the above")
@@ -569,7 +575,7 @@ def main() -> None:
   host_clip = args.host_clip or args.as_deployed
   res = run(args.checkpoint, args.level, args.envs, args.seed, args.device, args.pushes,
             args.push_speed, args.schedule, overrides=overrides, heading_hold=heading_hold,
-            torque_projection=torque_projection, host_clip=host_clip)
+            torque_projection=torque_projection, host_clip=host_clip, torque_fractions=args.torque_fractions)
   brief = {k: res[k] for k in ("level", "pushes", "heading_hold", "torque_projection", "host_clip", "envs", "failures", "falls",
                                 "thrash_stops", "base_spin_stops", "eval_s", "end_pose",
                                 "torque_limited_steps_per_robot")}
