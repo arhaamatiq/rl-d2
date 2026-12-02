@@ -9,12 +9,12 @@
   29
  ],
  "activation": "elu",
- "source": "runs/hw-01/training/hw_v1_s0/checkpoints/policy_0057.pt",
- "policy_sha256": "ce4fc210b8e7c0c993b0c2a31ddfe159d67e660f2f242cf8449aa6003b61a548",
+ "source": "runs/hw-01/training/hw_v2_s0/checkpoints/policy_0057.pt",
+ "policy_sha256": "8e89ac5a5034e94cea95af34156c557df5ab3d9f1cb9d7172875bf27fdd33f76",
  "provenance": {
-  "recipe": "hw_v1",
+  "recipe": "hw_v2",
   "seed": 0,
-  "commit": "dc76c3c",
+  "commit": "31238b0",
   "gpu": "NVIDIA GeForce RTX 4090",
   "host": "fb8ca437ad0b",
   "options": {
@@ -26,10 +26,10 @@
   "overrides": {},
   "checkpoint": {
    "k": 57,
-   "iteration": 3716,
-   "env_steps": 365395968,
-   "t_wall_s": 1800.212061882019,
-   "t_train_s": 1721.673178434372,
+   "iteration": 3710,
+   "env_steps": 364806144,
+   "t_wall_s": 1800.0303950309753,
+   "t_train_s": 1722.548511981964,
    "path": "checkpoints/policy_0057.pt",
    "final": true
   }
