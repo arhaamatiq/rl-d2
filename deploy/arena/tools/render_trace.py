@@ -21,7 +21,7 @@ from pathlib import Path
 import imageio.v2 as imageio
 import mujoco
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 SCENE = """<mujoco model="rld2_trace_view">
   <include file="g1_robot.xml"/>
@@ -99,6 +99,8 @@ def main() -> None:
   writer = imageio.get_writer(str(args.out), fps=args.fps, codec="libx264", quality=7,
                               macro_block_size=1, pixelformat="yuv420p")
   frames = 0
+  font = ImageFont.load_default(size=15)
+  bar = 26
   for i in picks:
     data.qpos[:] = qpos[i]
     mujoco.mj_forward(model, data)
@@ -121,12 +123,13 @@ def main() -> None:
     if command is not None:
       c = command[i]
       line += f"   command vx {c[0]:+.2f} m/s  wz {c[2]:+.2f} rad/s"
-    draw.rectangle([0, 0, image.width, 22], fill=(255, 255, 255))
-    draw.text((8, 5), line, fill=(20, 30, 50))
-    draw.text((8, args.height - 18), "side view", fill=(20, 30, 50))
-    draw.text((args.width + 8, args.height - 18), "front view", fill=(20, 30, 50))
+    draw.rectangle([0, 0, image.width, bar], fill=(255, 255, 255))
+    draw.text((8, 4), line, fill=(20, 30, 50), font=font)
+    draw.text((8, args.height - 24), "side view", fill=(20, 30, 50), font=font)
+    draw.text((args.width + 8, args.height - 24), "front view", fill=(20, 30, 50), font=font)
     if args.title:
-      draw.text((image.width - 8 - 6 * len(args.title), 5), args.title, fill=(20, 30, 50))
+      width = draw.textlength(args.title, font=font)
+      draw.text((image.width - 8 - width, 4), args.title, fill=(20, 30, 50), font=font)
     writer.append_data(np.asarray(image))
     frames += 1
   writer.close()

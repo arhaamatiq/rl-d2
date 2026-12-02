@@ -5,6 +5,9 @@ runs/*
 !runs/hw-01/
 runs/hw-01/*.tar
 runs/hw-01/work/
+runs/hw-01/**/trace.npz
+runs/hw-01/*.zip
+runs/hw-01/**/ready
 logs/
 *.egg-info/
 .pytest_cache/

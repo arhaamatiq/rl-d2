@@ -290,6 +290,9 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
     max_action_step = torch.where(scored, torch.maximum(max_action_step, step_change), max_action_step)
     prev_action = action
 
+    if k % 50 == 0 and not bool(alive.any()):
+      break  # every robot is down: nothing left to measure
+
     v = robot.data.root_link_lin_vel_b
     for i, (a, b, cmd) in enumerate(bounds):
       if max(a + 1.5, SETTLE_S) <= t < b:  # skip the command slew and the gait settling
@@ -299,7 +302,10 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
         seg_cnt[i] += m
 
   def pct(x: torch.Tensor, q_: float) -> float:
-    return float(torch.quantile(x.float(), q_).item())
+    return float(torch.quantile(x.float(), q_).item()) if x.numel() else float("nan")
+
+  def top(x: torch.Tensor) -> float:
+    return float(x.max()) if x.numel() else float("nan")
 
   survivors = alive
   torque_frac = (max_torque / limit_torque)[survivors]
@@ -308,6 +314,8 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
   names = [n.replace("_joint", "") for n in spec.JOINT_NAMES]
 
   def worst_joint(per_joint: torch.Tensor, largest: bool) -> tuple[str, float]:
+    if per_joint.shape[0] == 0:
+      return "", float("nan")
     agg = per_joint.amax(dim=0) if largest else per_joint.amin(dim=0)
     i = int(agg.argmax() if largest else agg.argmin())
     return names[i], float(agg[i])
@@ -352,15 +360,17 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
       "joint_speed_peak_fraction_of_rating": {"worst": sv, "joint": sj,
                                                "p99": pct(speed_frac.amax(dim=1), 0.99)},
       "joint_limit_margin_rad": {"worst": mv, "joint": mj, "p01": pct(margin.amin(dim=1), 0.01)},
-      "thrash_weighted_rms": {"worst": float(max_thrash[survivors].max()), "p50": pct(max_thrash[survivors], 0.5),
+      "thrash_weighted_rms": {"worst": top(max_thrash[survivors]), "p50": pct(max_thrash[survivors], 0.5),
                               "p99": pct(max_thrash[survivors], 0.99), "limit": THRASH_LIMIT},
-      "tilt_rad": {"worst": float(max_tilt[survivors].max()), "p99": pct(max_tilt[survivors], 0.99),
+      "tilt_rad": {"worst": top(max_tilt[survivors]), "p99": pct(max_tilt[survivors], 0.99),
                    "fall_limit": FALL_TILT_RAD},
-      "base_angular_speed_rad_s": {"worst": float(max_spin[survivors].max()), "limit": BASE_ANGULAR_SPEED_LIMIT},
-      "action_step_max": {"worst": float(max_action_step[survivors].max()),
+      "base_angular_speed_rad_s": {"worst": top(max_spin[survivors]), "limit": BASE_ANGULAR_SPEED_LIMIT},
+      "action_step_max": {"worst": top(max_action_step[survivors]),
                           "p99": pct(max_action_step[survivors], 0.99)},
       "per_joint_torque_fraction_worst": {
-        n: round(float(x), 3) for n, x in zip(names, torque_frac.amax(dim=0).tolist(), strict=True)},
+        n: round(float(x), 3) for n, x in zip(
+          names, (torque_frac.amax(dim=0) if torque_frac.shape[0] else torch.zeros(len(names))).tolist(),
+          strict=True)},
     },
     "eval_s": time.time() - t_start,
   }
@@ -384,6 +394,9 @@ def bar_verdict(res: dict) -> dict:
   walk = [s["lin_err_mean"] for s in res["segments"] if abs(s["command"][0]) > 0]
   turn = [s["yaw_err_mean"] for s in res["segments"] if abs(s["command"][2]) > 0]
   stand = [s["lin_err_mean"] for s in res["segments"] if not any(s["command"])]
+  if not (walk and turn and stand):  # no robot survived long enough to be measured
+    return {"passed": False, "checks": {}, "failures": res["failures"], "walk_lin_err": None,
+            "turn_yaw_err": None, "stand_lin_err": None}
   checks = {
     "failures": res["failures"] <= BAR["failures_max"],
     "walk": max(walk) <= BAR["walk_lin_err_max"],

@@ -105,6 +105,8 @@ class Perturbation:
     self.frictionloss_scale = kw.get("frictionloss_scale", 1.0)
     self.armature_scale = kw.get("armature_scale", 1.0)
     self.drop_command_prob = kw.get("drop_command_prob", 0.0)  # lost precheck messages
+    self.arm_start = kw.get("arm_start")  # None, "hanging", or 14 arm joint angles (rad)
+    self.lock_waist = kw.get("lock_waist", False)  # waist roll and pitch held rigid
 
   @staticmethod
   def nominal():
@@ -142,7 +144,8 @@ class Perturbation:
     )
 
   def describe(self):
-    out = {k: v for k, v in self.__dict__.items() if k not in ("encoder_bias", "pushes")}
+    out = {k: v for k, v in self.__dict__.items() if k not in ("encoder_bias", "pushes", "arm_start")}
+    out["arm_start"] = self.arm_start if isinstance(self.arm_start, (str, type(None))) else "custom"
     out["pushes"] = [{"start": round(p["start"], 2), "impulse_ns": round(
       float(np.linalg.norm(p["force"])) * p["duration"], 2)} for p in self.pushes]
     out["encoder_bias_max"] = None if self.encoder_bias is None else float(np.max(np.abs(self.encoder_bias)))
@@ -224,9 +227,25 @@ class Session:
       m.dof_frictionloss[self.plant.vadr] *= p.frictionloss_scale
     if p.armature_scale != 1.0:
       m.dof_armature[self.plant.vadr] *= p.armature_scale
+    if p.lock_waist:
+      # Some G1s run with the waist roll/pitch joints mechanically locked. Model that
+      # with damping and friction far beyond anything the 60 N m/rad servo can move.
+      for name in ("waist_roll_joint", "waist_pitch_joint"):
+        dof = int(m.joint(name).dofadr[0])
+        m.dof_damping[dof] = 500.0
+        m.dof_frictionloss[dof] = 200.0
     if p.torso_mass_scale != 1.0 or p.armature_scale != 1.0:
       mujoco.mj_setConst(m, self.plant.data)
       mujoco.mj_forward(m, self.plant.data)
+    if p.arm_start is not None:
+      # Where the operator left the arms before the session. The kit's keyframe has
+      # them raised and bent; "hanging" is straight down at the robot's sides.
+      arms = np.zeros(14) if isinstance(p.arm_start, str) else np.asarray(p.arm_start, dtype=float)
+      plant = self.plant
+      plant.data.qpos[plant.qadr[15:]] = arms
+      plant.data.ctrl[plant.actuators[15:]] = arms
+      mujoco.mj_forward(m, plant.data)
+      plant._apply_arrays(*plant.damping_command(plant.q(), plant.dq()))
 
   def _wrap_physics(self):
     plant, original = self.plant, self.plant.step_physics
@@ -523,6 +542,9 @@ def main():
   ap.add_argument("--seconds", type=float, default=60.0)
   ap.add_argument("--seeds", type=int, default=0, help="0 = one nominal run; N = N perturbed seeds")
   ap.add_argument("--hard", action="store_true", help="1.5x wider perturbations")
+  ap.add_argument("--arms", default=None, choices=("hanging",), help="start with the arms straight down")
+  ap.add_argument("--lock-waist", action="store_true", help="waist roll and pitch mechanically locked")
+  ap.add_argument("--latency-ms", type=float, default=None, help="fixed state-to-command latency")
   ap.add_argument("--out", type=Path, default=None)
   ap.add_argument("--save-trace", type=Path, default=None, help="write qpos rows of the first run (npz)")
   args = ap.parse_args()
@@ -530,6 +552,13 @@ def main():
   poses = POSES if args.pose == "all" else (args.pose,)
   cases = [(None, Perturbation.nominal())] if args.seeds == 0 else [
     (s, Perturbation.sample(s, hard=args.hard)) for s in range(args.seeds)]
+  for _, pert in cases:
+    if args.arms:
+      pert.arm_start = args.arms
+    if args.lock_waist:
+      pert.lock_waist = True
+    if args.latency_ms is not None:
+      pert.latency_s, pert.latency_jitter_s = args.latency_ms / 1000.0, 0.0
   results = []
   for pose in poses:
     for seed, pert in cases:
