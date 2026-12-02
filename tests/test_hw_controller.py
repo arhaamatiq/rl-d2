@@ -135,8 +135,10 @@ def test_arms_follow_measurement_before_handoff_and_ramp_after(tmp_path):
     now_q = np.array(frame["q"][15:])
     biggest = max(biggest, float(np.max(np.abs(now_q - previous))))
     previous = now_q
+    q[15:] = frame["q"][15:]  # the arms go where they are sent
   assert frame["q"][15:] == pytest.approx(list(spec.DEFAULT_POSE[15:]))  # zero-action policy: default arm pose
   assert biggest < 0.006  # under 0.3 rad/s at 50 Hz for a 0.6 rad elbow move
+  assert core.status()["torque_limited_steps"] == 0  # a move this slow never needs the torque budget
 
 
 def test_policy_is_shown_default_arms_until_the_arm_move_is_over(tmp_path):
@@ -371,3 +373,67 @@ def test_heading_hold_can_be_switched_off(tmp_path):
   walk_from(core, clock)
   turn_to(core, clock, 0.0, 0.3)
   assert core.sent_command == pytest.approx((0.3, 0.0, 0.0))
+
+
+def host_demand(core, frame, s):
+  """PD demand of a submitted command as the host computes it: kp (target - q) - kd dq."""
+  q, dq = np.asarray(s["q"][:29]), np.asarray(s["dq"][:29])
+  return np.abs(np.asarray(core.kp) * (np.asarray(frame["q"]) - q) - np.asarray(core.kd) * dq)
+
+
+def test_no_ankle_target_asks_for_more_torque_than_the_budget(tmp_path):
+  core, clock, _ = make(tmp_path)
+  arm(core, clock)
+  rating = np.asarray(spec.HOST_MAX_TORQUE)
+  low = np.asarray([lo for lo, _ in spec.HOST_POSITION_LIMITS])
+  high = np.asarray([hi for _, hi in spec.HOST_POSITION_LIMITS])
+  ankles = [i for i, name in enumerate(spec.JOINT_NAMES) if "ankle_pitch" in name]
+  assert list(np.nonzero(core.torque_joints)[0]) == ankles  # the budget covers ankle pitch, nothing else
+  rng = np.random.default_rng(0)
+  s = state(control_ready=True)
+  others_over = 0
+  for step in range(600):
+    # A robot thrown around: joints far from the default pose and moving fast, so the
+    # zero bundle's targets (the default pose) would need several times the rating.
+    q = np.clip(np.asarray(spec.DEFAULT_POSE) + rng.uniform(-0.8, 0.8, size=29), low, high)
+    s = dict(s, q=list(q), dq=list(rng.uniform(-6.0, 6.0, size=29)))
+    frame = core.step(s)
+    clock.t += 0.02
+    assert frame is not None
+    target = np.asarray(frame["q"])
+    assert np.all(target >= low - 1e-9) and np.all(target <= high + 1e-9)
+    demand = host_demand(core, frame, s)
+    for i in ankles:
+      # Wherever the position limits leave room, the request is inside the torque budget.
+      at_limit = abs(target[i] - low[i]) < 1e-9 or abs(target[i] - high[i]) < 1e-9
+      assert demand[i] <= core.torque_fraction * rating[i] + 1e-6 or at_limit, step
+    others_over += int(np.any(np.delete(demand, ankles) > np.delete(rating, ankles)))
+  assert core.status()["torque_limited_steps"] > 0
+  assert core.status()["torque_limited_joints"] == ["left_ankle_pitch", "right_ankle_pitch"]
+  assert others_over > 0  # the other joints are deliberately left to the host's own clip
+
+
+def test_torque_projection_leaves_ordinary_targets_alone(tmp_path):
+  core, clock, _ = make(tmp_path)
+  arm(core, clock)
+  frame = run(core, clock, state(control_ready=True), 300)  # standing at the default pose
+  assert frame["q"] == pytest.approx(list(spec.DEFAULT_POSE), abs=1e-9)
+  assert core.status()["torque_limited_steps"] == 0
+
+
+def test_torque_projection_matches_the_hosts_rule(tmp_path):
+  core, clock, _ = make(tmp_path)
+  ankle = spec.JOINT_NAMES.index("left_ankle_pitch_joint")
+  q = np.asarray(spec.DEFAULT_POSE, dtype=float)
+  dq = np.zeros(29)
+  dq[ankle] = 3.0
+  targets = q.copy()
+  targets[ankle] = q[ankle] + 0.9  # 40 N m/rad x 0.9 rad - 2 x 3 = 30 N m; budget 0.8 x 35 = 28
+  out = core._within_torque(targets, q, dq)
+  budget = core.torque_fraction * spec.HOST_MAX_TORQUE[ankle]
+  # The kit's limit_torque_target: upper = q + (budget - kd (0 - dq)) / kp.
+  assert out[ankle] == pytest.approx(q[ankle] + (budget + spec.HOST_KD[ankle] * 3.0) / spec.HOST_KP[ankle])
+  assert np.delete(out, ankle) == pytest.approx(np.delete(targets, ankle))
+  dq[ankle] = -3.0  # moving the other way, damping already adds 6 N m to the demand
+  out = core._within_torque(targets, q, dq)
+  assert spec.HOST_KP[ankle] * (out[ankle] - q[ankle]) + spec.HOST_KD[ankle] * 3.0 == pytest.approx(budget)

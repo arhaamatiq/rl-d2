@@ -23,6 +23,10 @@ h --pose standing --latency-ms 45 --out "$out/harness_latency_plus_2_steps.json"
 # The same kinds of offsets with nobody pushing the robot: where the open-loop schedule
 # takes it (end pose of every schedule segment), which sizes the test lane.
 h --pose standing --seeds 128 --seed-start 3000 --no-pushes --out "$out/harness_no_pushes.json" | grep -E "FAIL|^passed"
+# The same quiet sessions with one and two extra control steps of latency: how often a
+# submitted command then reaches the host asking for more than a joint's torque rating.
+h --pose standing --seeds 64 --seed-start 3000 --no-pushes --latency-ms 30 --out "$out/harness_no_pushes_latency_plus_1_step.json" | grep -E "FAIL|^passed"
+h --pose standing --seeds 64 --seed-start 3000 --no-pushes --latency-ms 45 --out "$out/harness_no_pushes_latency_plus_2_steps.json" | grep -E "FAIL|^passed"
 # A larger batch on seeds the matrix above never used (1000 and up).
 if [[ "${BIG:-0}" != 0 ]]; then
   h --pose standing --seeds "$BIG" --seed-start 1000 --out "$out/harness_seeds_1000_up.json" | grep -E "FAIL|^passed"

@@ -32,6 +32,19 @@ Behaviour
           scheduled yaw rate, and adds ``heading_gain`` x heading error to the
           commanded yaw rate while the robot is told to move, limited to
           ``heading_limit``. This is the heading mode the policy trained under.
+          Torque: the host applies its own gains, so a position target is a
+          torque request, kp x (target - q) - kd x dq. The policy was trained
+          with motor torque capped, and at the ankles it asks for more than the
+          rating at times (stopping, mostly). Arena's simulator clips such a
+          request to 90% of the rating and notes it; the kit's checker can
+          also be run to stop on it. So each ankle-pitch target is first
+          projected into the range whose PD demand is at most
+          ``torque_fraction`` of the rating: the host's own rule applied a step
+          earlier and a notch tighter, to leave room for the joint moving
+          before the command arrives. Ankle pitch only: no other joint asked
+          for more than its rating in any simulated session, and limiting hips
+          and knees the same way takes torque away exactly when a stumbling
+          robot needs it (DECISIONS H21).
   SAFE    Latched. Entered on a tilt past ``tilt_limit`` or non-finite input. Every
           joint target follows the measured joint angle with zero target velocity,
           which under the host's gains is pure damping: no policy output, no
@@ -88,6 +101,13 @@ DEFAULT_SCHEDULE = "run1"
 # law on 30% of robots: yaw-rate command = stiffness x heading error.
 HEADING_GAIN = 1.0  # 1/s
 HEADING_LIMIT = 0.3  # rad/s, the most the correction may add to the yaw-rate command
+
+# Largest PD demand a submitted target may imply, as a fraction of the joint's torque
+# rating. The host clips at 0.9 with fresher state; training capped torque at 0.765-0.9.
+TORQUE_REQUEST_FRACTION = 0.8
+# Joints the budget is applied to (substrings of joint names). See DECISIONS H21 for why
+# it is these and not all 29.
+TORQUE_REQUEST_JOINTS = ("ankle_pitch",)
 
 
 def schedule_duration(name):
@@ -161,6 +181,9 @@ class ControllerCore(object):
     self.kd = [float(v) for v in spec["kd"]]
     hard = np.asarray(spec["position_limits"], dtype=np.float64)
     self.hard_low, self.hard_high = hard[:, 0], hard[:, 1]
+    self.kp_array = np.asarray(self.kp, dtype=np.float64)
+    self.kd_array = np.asarray(self.kd, dtype=np.float64)
+    self.max_torque = np.asarray(spec["max_torque"], dtype=np.float64)
     self.dt = float(spec["control_dt"])
     self.period = float(spec["gait_period"])
     self.deadband = float(spec["command_deadband"])
@@ -195,6 +218,8 @@ class ControllerCore(object):
     self.heading_gain = HEADING_GAIN
     self.heading_limit = HEADING_LIMIT
     self.heading_jump = 0.5  # rad between two control steps: not a robot turning, a broken yaw
+    self.torque_fraction = TORQUE_REQUEST_FRACTION
+    self.torque_joints = np.array([any(key in name for key in TORQUE_REQUEST_JOINTS) for name in self.joint_names])
     self.arm_index = [i for i, name in enumerate(self.joint_names) if i >= 15]
 
     self.gate_index = []
@@ -227,6 +252,8 @@ class ControllerCore(object):
     self.yaw_last = None
     self.heading_error = 0.0
     self.heading_error_max = 0.0
+    self.torque_limited_steps = 0  # control steps in which a target was pulled in for torque
+    self.torque_limited_joints = set()
     self.infer_ms = []
     self.max_abs_action = 0.0
     self.last_status = None
@@ -356,6 +383,26 @@ class ControllerCore(object):
       "kd": list(self.kd),
       "tau": [0.0] * self.n,
     }
+
+  def _within_torque(self, targets, q, dq):
+    """Pull each target into the range whose PD demand the host will accept.
+
+    Same projection as the kit's ``limit_torque_target`` for a command with zero target
+    velocity and zero feed-forward torque: |kp (target - q) - kd dq| <= fraction x rating.
+    """
+    budget = np.where(self.torque_joints, self.torque_fraction * self.max_torque, np.inf)
+    damping = self.kd_array * dq
+    lower = np.maximum(self.hard_low, q + (damping - budget) / self.kp_array)
+    upper = np.minimum(self.hard_high, q + (damping + budget) / self.kp_array)
+    # A joint measured past a limit while moving fast has no target that satisfies both;
+    # the position limit wins there, as it does in the host.
+    feasible = lower <= upper
+    limited = np.where(feasible, np.minimum(np.maximum(targets, lower), upper), targets)
+    changed = np.nonzero(np.abs(limited - targets) > 1e-9)[0]
+    if changed.size:
+      self.torque_limited_steps += 1
+      self.torque_limited_joints.update(int(i) for i in changed)
+    return limited
 
   def _hold(self, q):
     """Targets that follow the measured joints: zero position error, so only damping acts.
@@ -494,7 +541,7 @@ class ControllerCore(object):
       x = min(1.0, max(0.0, (now - self.handoff_time) / self.arm_ramp_s))
       blend = x * x * (3.0 - 2.0 * x)
       targets[arms] = (1.0 - blend) * self.arm_hold + blend * self.default_pose[arms]
-    return self._frame(targets)
+    return self._frame(self._within_torque(targets, q, dq))
 
   def targets_from_action(self, action):
     """Joint position targets for a raw policy action.
@@ -520,6 +567,8 @@ class ControllerCore(object):
       "heading_hold": self.heading_hold,
       "heading_error": round(self.heading_error, 3),
       "heading_error_max": round(self.heading_error_max, 3),
+      "torque_limited_steps": self.torque_limited_steps,
+      "torque_limited_joints": [self.joint_names[i].replace("_joint", "") for i in sorted(self.torque_limited_joints)],
       "infer_ms_mean": round(float(np.mean(ms)), 4) if ms else None,
       "infer_ms_max": round(float(np.max(ms)), 4) if ms else None,
       "decimation": self.decimation,

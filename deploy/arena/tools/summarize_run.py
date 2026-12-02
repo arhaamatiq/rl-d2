@@ -94,16 +94,29 @@ def main() -> None:
   # ---- stress evaluation of the submitted checkpoint --------------------------------
   stress = [(p.stem, load(p)) for p in sorted(run.glob("stress_eval*.json"))]
   if stress:
+    def mode(d):
+      hold, budget, host = (bool(d.get(k)) for k in ("heading_hold", "torque_projection", "host_clip"))
+      if hold and budget and host:
+        return "as deployed"
+      if hold and host:
+        return "host clip, no ankle budget"
+      if hold:
+        return "heading hold only"
+      return "plain schedule"
+
+    rank = {"as deployed": 0, "host clip, no ankle budget": 1, "heading hold only": 2, "plain schedule": 3}
     groups: dict = {}
     for _, d in stress:
-      key = (bool(d.get("heading_hold")), d["level"], bool(d["pushes"]))
-      groups.setdefault(key, []).append(d)
-    order = sorted(groups, key=lambda k: (not k[0], k[2], k[1] != "stress"))
+      groups.setdefault((mode(d), d["level"], bool(d["pushes"])), []).append(d)
+    order = sorted(groups, key=lambda k: (rank[k[0]], k[2], k[1] != "stress"))
     out["stress"] = []
     lines += ["### Submitted checkpoint in mjlab (GPU), run-1 schedule", "",
               "`stress` is wider than training in every quantity except foot friction; `train` is the "
-              "training randomization without its pushes. \"As deployed\" adds the controller's heading hold "
-              "to the command, as the image does; \"plain schedule\" is how the hardware bar was frozen.", "",
+              "training randomization without its pushes. \"As deployed\" is the robot behind Arena's host: the "
+              "controller's heading hold and ankle torque budget, then the host's own projection of every target "
+              "to 90% of the joint's rating. \"Host clip, no ankle budget\" is the same without the controller's "
+              "budget, to show what that budget costs. \"Plain schedule\" is the training environment's own "
+              "actuator model (torque capped, no host clip), which is how the hardware bar was frozen.", "",
               "| schedule | randomization | pushes | robots | falls | thrash stops | base-rotation stops | failure rate | "
               "walk error m/s | turn error rad/s | stand error m/s | seeds |",
               "|---|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -115,30 +128,30 @@ def main() -> None:
       turn = max(max(s_["yaw_err_mean"] for s_ in d["segments"] if abs(s_["command"][2]) > 0) for d in ds)
       stand = max(max(s_["lin_err_mean"] for s_ in d["segments"] if not any(s_["command"])) for d in ds)
       seeds = sorted(d["seed"] for d in ds)
-      row = {"heading_hold": key[0], "level": key[1], "pushes": key[2], "robots": n, "falls": falls,
+      row = {"mode": key[0], "level": key[1], "pushes": key[2], "robots": n, "falls": falls,
              "thrash_stops": thrash, "base_spin_stops": spin, "seeds": seeds,
              "walk_err": walk, "turn_err": turn, "stand_err": stand}
       out["stress"].append(row)
       seed_text = f"{seeds[0]}–{seeds[-1]}" if len(seeds) > 1 else str(seeds[0])
       lines.append(
-        f"| {'as deployed' if key[0] else 'plain schedule'} | {key[1]} | {'0.5 m/s kicks' if key[2] else 'none'} | {n} | "
+        f"| {key[0]} | {key[1]} | {'0.5 m/s kicks' if key[2] else 'none'} | {n} | "
         f"{falls} | {thrash} | {spin} | {100 * (falls + thrash + spin) / n:.3f}% | {fmt(walk)} | {fmt(turn)} | "
         f"{fmt(stand)} | {seed_text} |")
     lines.append("")
-    deployed = [d for d in groups.get((True, "stress", False), []) if d.get("end_pose")]
+    deployed = [d for d in groups.get(("as deployed", "stress", False), []) if d.get("end_pose")]
     if deployed:
       lines += ["Where the surviving robots are at the end of the schedule, as deployed (5th to 95th percentile "
                 "over each batch; ahead and left of the start, heading relative to the start):", "",
                 "| randomization | ahead m | left m | heading rad |", "|---|---|---|---|"]
       for level in ("train", "stress"):
-        ds = [d for d in groups.get((True, level, False), []) if d.get("end_pose")]
+        ds = [d for d in groups.get(("as deployed", level, False), []) if d.get("end_pose")]
         if ds:
           e = ds[0]["end_pose"]
           lines.append(f"| {level} | {e['ahead_m']['p05']:.2f} to {e['ahead_m']['p95']:.2f} | "
                        f"{e['left_m']['p05']:+.2f} to {e['left_m']['p95']:+.2f} | "
                        f"{e['heading_rad']['p05']:+.2f} to {e['heading_rad']['p95']:+.2f} |")
       lines.append("")
-    margin_src = groups.get((True, "stress", False)) or groups.get((False, "stress", False))
+    margin_src = groups.get(("as deployed", "stress", False)) or groups.get(("plain schedule", "stress", False))
     if margin_src:
       m = sorted(margin_src, key=lambda d: d["seed"])[0]["margins"]
       lines += ["Margins over the surviving robots of the first stress batch (worst robot, and typical):", "",
@@ -180,29 +193,35 @@ def main() -> None:
       warn = sum(1 for r in res if r["warnings"])
       statuses = sorted({r["status"] for r in res})
       jl = min((r["margins"]["joint_limit_margin_rad"] for r in ok), default=None)
-      # Substeps (2 ms each) in which the ankle-pitch PD demand was above its rating, per run.
-      over = sorted(sum((w.get("count") or 0) for j, ws in r["warnings"].items() if "ankle_pitch" in j
-                        for w in ws if w["reason"] == "joint_torque_limit") for r in res)
-      peak = max((w["value"] for r in res for j, ws in r["warnings"].items() if "ankle_pitch" in j
-                  for w in ws if w["reason"] == "joint_torque_limit"), default=None)
+      # Torque: what the submitted commands asked for when they reached the host, and what
+      # the plant was then asked for between commands (every 2 ms), as fractions of rating.
+      request = max((r["margins"].get("request_torque_peak_fraction_of_rating", 0.0) for r in ok), default=None)
+      over_runs = sum(1 for r in ok if r["margins"].get("request_commands_over_rating", 0) > 0)
+      over_cmds = sum(r["margins"].get("request_commands_over_rating", 0) for r in ok)
+      demand = max((r["margins"].get("plant_demand_peak_fraction_of_rating", 0.0) for r in ok), default=None)
+      demand_ms = sorted(r["margins"].get("plant_demand_over_rating_ms", 0) for r in ok) or [0]
       out["harness"][name] = {"runs": len(res), "passed": passed, "torque": torque, "thrash": thrash,
                               "tilt": tilt, "handoff_tilt": h_tilt, "handoff_speed": h_speed,
                               "handoff_drift": h_drift, "runs_with_warnings": warn, "statuses": statuses,
-                              "joint_limit_margin_min": jl, "ankle_demand_over_rating_ms_median": 2 * over[len(over) // 2],
-                              "ankle_demand_over_rating_ms_max": 2 * over[-1], "ankle_demand_peak_nm": peak}
-      ankle[name] = (2 * over[len(over) // 2], 2 * over[-1], peak, jl)
+                              "joint_limit_margin_min": jl, "request_torque_peak_fraction": request,
+                              "runs_with_a_command_over_rating": over_runs, "commands_over_rating": over_cmds,
+                              "plant_demand_peak_fraction": demand,
+                              "plant_demand_over_rating_ms_median": demand_ms[len(demand_ms) // 2],
+                              "plant_demand_over_rating_ms_max": demand_ms[-1]}
+      ankle[name] = (request, over_runs, over_cmds, demand, demand_ms[len(demand_ms) // 2], demand_ms[-1], jl)
       lines.append(f"| {name.replace('harness_', '').replace('_', ' ')} | {len(res)} | {passed} | {fmt(torque, 2)} | "
                    f"{fmt(thrash, 2)} | {fmt(tilt, 2)} | {fmt(h_tilt, 2)} | {fmt(h_speed, 2)} | {fmt(h_drift, 2)} | {warn} |")
     lines.append("")
-    lines += ["The warnings are the plant noting, per 2 ms substep, an ankle-pitch PD demand above the 35 N m "
-              "rating between two commands (the host clips each command to 0.9 of the rating when it arrives), "
-              "and in the pushed runs a knee above its speed rating. Time above the rating per 60 s run, and "
-              "the smallest distance to a joint limit:", "",
-              "| case | ankle demand above rating: median run | worst run | peak demand | smallest joint-limit margin |",
-              "|---|---|---|---|---|"]
-    for name, (med, worst, peak, jl) in ankle.items():
-      lines.append(f"| {name.replace('harness_', '').replace('_', ' ')} | {med} ms | {worst} ms | "
-                   f"{fmt(peak, 1)} N m | {fmt(jl)} rad |")
+    lines += ["Torque, as fractions of each joint's rating (the tightest joint is ankle pitch throughout). "
+              "\"Requested\" is the PD demand of each submitted command at the moment the host receives it: "
+              "above 1.0 the simulator records a warning, and the kit's checker can be configured to stop. "
+              "\"In the plant\" is the demand between commands, every 2 ms, after the host's own clip at 0.9.", "",
+              "| case | requested, worst command | runs with a command over the rating | such commands | "
+              "in the plant, peak | time over the rating per run: median | worst run | smallest joint-limit margin |",
+              "|---|---|---|---|---|---|---|---|"]
+    for name, (request, over_runs, over_cmds, demand, med, worst, jl) in ankle.items():
+      lines.append(f"| {name.replace('harness_', '').replace('_', ' ')} | {fmt(request, 2)} | {over_runs} | {over_cmds} | "
+                   f"{fmt(demand, 2)} | {med} ms | {worst} ms | {fmt(jl)} rad |")
     lines.append("")
     quiet = harness.get("harness_no_pushes")
     if quiet and all(r.get("tracking") for r in quiet):

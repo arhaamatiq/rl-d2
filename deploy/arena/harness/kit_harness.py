@@ -187,6 +187,12 @@ class Session:
       bundle_dir, schedule=schedule,
       log=(self.log_lines.append if quiet else None), clock=self.clock,
     )
+    # Sensitivity runs only: override the controller's torque-request fraction (0 switches it off).
+    if os.environ.get("RLD2_TORQUE_FRACTION"):
+      self.core.torque_fraction = float(os.environ["RLD2_TORQUE_FRACTION"]) or 1.0e6
+    if os.environ.get("RLD2_TORQUE_JOINTS") is not None:  # comma-separated substrings; "all" for every joint
+      keys = [k for k in os.environ["RLD2_TORQUE_JOINTS"].split(",") if k]
+      self.core.torque_joints = np.array([keys == ["all"] or any(k in n for k in keys) for n in self.core.joint_names])
     self.plant = self.runner.plant
     self._apply_plant_changes()
     self.record = record
@@ -206,6 +212,10 @@ class Session:
     n = 29
     self.max_torque = np.zeros(n)
     self.max_speed = np.zeros(n)
+    self.max_request = np.zeros(n)  # PD demand of each submitted command, as the host computes it
+    self.request_over = 0  # submitted commands with any joint above its torque rating
+    self.max_demand = np.zeros(n)  # PD demand in the plant, every 2 ms substep
+    self.demand_over = 0  # substeps with any joint's demand above its rating
     self.q_min = np.full(n, np.inf)
     self.q_max = np.full(n, -np.inf)
     self.target_min = np.full(n, np.inf)
@@ -290,6 +300,31 @@ class Session:
       return dq
 
     plant.step_physics = step_physics
+
+    # Torque the submitted commands ask for, measured where the host measures it. With
+    # ``enforce_torque`` on (the kit's default outside this simulator) a submitted command
+    # whose PD demand is above a joint's rating is a ``joint_torque_limit`` stop.
+    rules = self.runner.rules
+    kp = np.array([lim.kp for lim in limits])
+    kd = np.array([lim.kd for lim in limits])
+    process, note = rules.process_command, rules.note_torque
+
+    def process_command(command, q, dq, **kw):
+      target = np.clip(np.asarray(command["q"], dtype=float), self.limit_low, self.limit_high)
+      demand = np.abs(kp * (target - np.asarray(q)) + kd * (np.asarray(command["dq"], dtype=float) - np.asarray(dq))
+                      + np.asarray(command["tau"], dtype=float))
+      self.max_request = np.maximum(self.max_request, demand)
+      self.request_over += int(np.any(demand > self.limit_torque))
+      return process(command, q, dq, **kw)
+
+    def note_torque(torque, warnings, *, kind):
+      if kind == "PD demand":
+        demand = np.abs(np.asarray(torque, dtype=float))
+        self.max_demand = np.maximum(self.max_demand, demand)
+        self.demand_over += int(np.any(demand > self.limit_torque))
+      return note(torque, warnings, kind=kind)
+
+    rules.process_command, rules.note_torque = process_command, note_torque
 
   # ---- what the controller sees ---------------------------------------------------------
   def _sensed(self, state):
@@ -494,6 +529,9 @@ class Session:
       tgt_margin = np.minimum(self.target_min - self.limit_low, self.limit_high - self.target_max)
       torque_frac = self.max_torque / self.limit_torque
       speed_frac = self.max_speed / self.limit_speed
+      request_frac = self.max_request / self.limit_torque
+      demand_frac = self.max_demand / self.limit_torque
+      i_r, i_d = int(np.argmax(request_frac)), int(np.argmax(demand_frac))
       names = [n.replace("_joint", "") for n in self.plant.joint_names]
       i_t, i_p, i_s = int(np.argmax(torque_frac)), int(np.argmin(pos_margin / rng_)), int(np.argmax(speed_frac))
       i_g = int(np.argmin(tgt_margin / rng_))
@@ -501,6 +539,15 @@ class Session:
         "torque_peak_fraction_of_limit": round(float(torque_frac[i_t]), 4),
         "torque_tightest_joint": names[i_t],
         "torque_peak_nm": round(float(self.max_torque[i_t]), 2),
+        # What the controller asked for: PD demand of each submitted command at the host.
+        "request_torque_peak_fraction_of_rating": round(float(request_frac[i_r]), 4),
+        "request_torque_tightest_joint": names[i_r],
+        "request_commands_over_rating": self.request_over,
+        "request_torque_fraction_per_joint": {n: round(float(v), 3) for n, v in zip(names, request_frac, strict=True)},
+        # What the plant was asked for after the host's clip, every 2 ms.
+        "plant_demand_peak_fraction_of_rating": round(float(demand_frac[i_d]), 4),
+        "plant_demand_tightest_joint": names[i_d],
+        "plant_demand_over_rating_ms": 2 * self.demand_over,
         "joint_limit_margin_rad": round(float(pos_margin[i_p]), 4),
         "joint_limit_tightest_joint": names[i_p],
         "target_limit_margin_rad": round(float(tgt_margin[i_g]), 4),
