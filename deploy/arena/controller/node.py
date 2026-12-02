@@ -31,6 +31,7 @@ ABORT = "/safety/abort"
 ARM = "/safety/checker/arm"
 
 BUNDLE_DIR = os.environ.get("RLD2_BUNDLE", "/submission/bundle")
+SESSION_SILENCE_S = 2.0
 
 
 def pick_schedule():
@@ -107,9 +108,19 @@ class Rld2Controller(Node):
     except ValueError:
       return
     observation_id = state.get("observation_id")
-    if type(observation_id) is not int or observation_id <= self.last_observation_id:
+    if type(observation_id) is not int:
+      return
+    if self.session_id is None and observation_id < self.last_observation_id:
+      self.last_observation_id = 0  # the checker restarted before this controller armed
+    if observation_id <= self.last_observation_id:
       return  # A repeated or out-of-order sample is never acted on twice.
     self.last_observation_id = observation_id
+    theirs = state.get("session_id")
+    if self.session_id is not None and theirs and theirs != self.session_id:
+      # The host has moved on to another session. This controller's authority is over.
+      print("[rld2] host session changed; publishing stopped", flush=True)
+      self.done = True
+      return
     now = time.monotonic()
     if self.last_state_time is not None:
       gap = now - self.last_state_time
@@ -190,6 +201,14 @@ def main():
       rclpy.spin_once(node, timeout_sec=0.05)
       if node.session_id is None and node.core.mode != ACTIVE:
         node.maybe_arm()
+      elif node.session_id is not None and node.last_state_time is not None:
+        # An armed controller whose state feed has gone quiet has no session left to
+        # serve (the host's own deadlines are 0.2 s). Exit instead of waiting, so a
+        # stale controller can never resume into a later session.
+        if time.monotonic() - node.last_state_time > SESSION_SILENCE_S:
+          print("[rld2] no state for %.0f s after arming; session over, exiting"
+                % SESSION_SILENCE_S, flush=True)
+          break
   except KeyboardInterrupt:
     pass
   finally:
