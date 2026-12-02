@@ -70,7 +70,7 @@ LEVELS: dict[str, Randomization] = {
     torso_com=0.05,
     encoder_bias=0.015,
     action_lag_steps=(0, 4),
-    obs_lag_steps=(0, 0),
+    obs_lag_steps=(0, 1),
     push_interval_s=(4.0, 8.0),
     push_lin=0.5,
     push_ang=0.52,
@@ -444,11 +444,14 @@ def make_hw_env_cfg(level: str = "train"):
   all_joints = SceneEntityCfg("robot", joint_names=(".*",))
   gate = {"command_name": "twist", "command_threshold": spec.COMMAND_DEADBAND}
   cfg.rewards = {
+    # Reference weights are 1.0 and 1.0. Raised after two 15-minute development runs
+    # (docs/hardware/DECISIONS.md H13): yaw-rate error under stress fell by a third
+    # and the stops under stress halved.
     "track_linear_velocity": RewardTermCfg(
-      func=hw_mdp.track_linear_velocity, weight=1.0, params={"std": math.sqrt(0.25), **cmd}
+      func=hw_mdp.track_linear_velocity, weight=1.5, params={"std": math.sqrt(0.25), **cmd}
     ),
     "track_angular_velocity": RewardTermCfg(
-      func=hw_mdp.track_angular_velocity, weight=1.0, params={"std": math.sqrt(0.5), **cmd}
+      func=hw_mdp.track_angular_velocity, weight=2.5, params={"std": math.sqrt(0.5), **cmd}
     ),
     "body_orientation_l2": RewardTermCfg(
       func=hw_mdp.body_orientation_l2, weight=-1.0, params={"asset_cfg": torso}

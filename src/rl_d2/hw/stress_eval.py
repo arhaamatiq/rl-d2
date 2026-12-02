@@ -91,13 +91,20 @@ def _fixed_command_cfg():
   return HeldVelocityCommandCfg, UniformVelocityCommandCfg
 
 
-def make_eval_env(level: str, num_envs: int, seed: int, device: str, extra_s: float, schedule):
+def make_eval_env(level: str, num_envs: int, seed: int, device: str, extra_s: float, schedule,
+                  overrides: dict | None = None):
+  from dataclasses import replace
+
   from mjlab.envs import ManagerBasedRlEnv
 
-  from rl_d2.hw.env_cfg import make_hw_env_cfg
+  from rl_d2.hw import env_cfg as hw_env_cfg
 
   held_cfg, uniform_cfg = _fixed_command_cfg()
-  cfg = make_hw_env_cfg(level)
+  if overrides:
+    # Sensitivity runs: change single randomization ranges of the chosen level.
+    hw_env_cfg.LEVELS["_custom"] = replace(hw_env_cfg.LEVELS[level], **overrides)
+    level = "_custom"
+  cfg = hw_env_cfg.make_hw_env_cfg(level)
   cfg.scene.num_envs = num_envs
   cfg.seed = seed
   total = sum(row[0] for row in schedule) + extra_s
@@ -163,10 +170,10 @@ class Thrash:
 @torch.no_grad()
 def run(checkpoint: Path, level: str = "stress", num_envs: int = 2048, seed: int = 9001,
         device: str = "cuda:0", pushes: bool = False, push_speed: float = 0.5,
-        schedule_name: str = "run1", tail_s: float = 5.0) -> dict:
+        schedule_name: str = "run1", tail_s: float = 5.0, overrides: dict | None = None) -> dict:
   t_start = time.time()
   schedule = controller_schedule(schedule_name)
-  env, total_s = make_eval_env(level, num_envs, seed, device, tail_s, schedule)
+  env, total_s = make_eval_env(level, num_envs, seed, device, tail_s, schedule, overrides)
   policy = policy_io.load(checkpoint).to_torch(device)
   robot = env.scene["robot"]
   term = env.command_manager.get_term("twist")
@@ -312,6 +319,7 @@ def run(checkpoint: Path, level: str = "stress", num_envs: int = 2048, seed: int
   result = {
     "checkpoint": str(checkpoint),
     "level": level,
+    "overrides": {k: list(v) if isinstance(v, tuple) else v for k, v in (overrides or {}).items()},
     "schedule": schedule_name,
     "pushes": bool(pushes),
     "push_speed_mps": push_speed if pushes else None,
@@ -358,9 +366,14 @@ def main() -> None:
   ap.add_argument("--pushes", action="store_true")
   ap.add_argument("--push-speed", type=float, default=0.5)
   ap.add_argument("--schedule", default="run1")
+  ap.add_argument("--set", action="append", default=[], metavar="FIELD=VALUE",
+                  help="override one randomization range of the level, e.g. obs_lag_steps=(0,0)")
   args = ap.parse_args()
+  import ast
+
+  overrides = {k: ast.literal_eval(v) for k, v in (item.split("=", 1) for item in args.set)}
   res = run(args.checkpoint, args.level, args.envs, args.seed, args.device, args.pushes,
-            args.push_speed, args.schedule)
+            args.push_speed, args.schedule, overrides=overrides)
   brief = {k: res[k] for k in ("level", "pushes", "envs", "failures", "falls", "thrash_stops",
                                 "base_spin_stops", "eval_s")}
   brief["segments"] = [(s["command"], round(s["lin_err_mean"], 3), round(s["yaw_err_mean"], 3))
