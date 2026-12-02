@@ -15,8 +15,10 @@ Sources
   * Gains: the same profile. Arena's checker discards the kp/kd a controller
     sends and applies the profile values ("host-approved gains apply"), so the
     policy is trained on exactly these.
-  * Default pose and observation structure: unitree_rl_mjlab (Unitree, Apache-2.0),
-    commit f954f6e, ``HOME_KEYFRAME`` and ``deploy/robots/g1/.../deploy.yaml``.
+  * Observation structure: unitree_rl_mjlab (Unitree, Apache-2.0), commit f954f6e,
+    ``deploy/robots/g1/.../deploy.yaml``.
+  * Default pose: mjlab 1.6.0 ``KNEES_BENT_KEYFRAME`` (the pose of Arena's
+    g1-walker-99-v1 contract), matched to the host's stance at handoff.
 """
 
 from __future__ import annotations
@@ -85,22 +87,27 @@ def _by_pattern(table: dict[str, float], default: float | None = None) -> tuple[
   return tuple(out)
 
 
-# Default (standing) pose, rad. Unitree HOME_KEYFRAME. The legs match the pose
-# Arena's startup balance controller holds before handoff (-0.1 / 0.3 / -0.2),
-# so the handoff blend starts next to the policy's own neutral.
+# Default (standing) pose, rad: mjlab's KNEES_BENT_KEYFRAME, which is also the default
+# pose of Arena's own g1-walker-99-v1 contract. It is chosen to match where the robot
+# actually is when the policy takes over: Arena's startup balance controller holds
+# hip pitch -0.40, knee +0.74, ankle pitch -0.35 at handoff (measured in the kit's
+# plant), a crouch at 0.756 m pelvis height. With a near-straight default pose the
+# policy had to stand up during the one-second handoff blend, and one policy tipped
+# backward doing it (docs/hardware/DECISIONS.md H16).
 DEFAULT_POSE: tuple[float, ...] = _by_pattern(
   {
-    "hip_pitch": -0.1,
-    "knee": 0.3,
-    "ankle_pitch": -0.2,
-    "left_shoulder_pitch": 0.35,
-    "right_shoulder_pitch": 0.35,
-    "left_shoulder_roll": 0.18,
-    "right_shoulder_roll": -0.18,
-    "elbow": 0.87,
+    "hip_pitch": -0.312,
+    "knee": 0.669,
+    "ankle_pitch": -0.363,
+    "left_shoulder_pitch": 0.2,
+    "right_shoulder_pitch": 0.2,
+    "left_shoulder_roll": 0.2,
+    "right_shoulder_roll": -0.2,
+    "elbow": 0.6,
   },
   default=0.0,
 )
+DEFAULT_BASE_HEIGHT = 0.76  # m, pelvis height of the default pose on flat ground
 
 # PD gains the robot runs (Arena profile g1_type5.template.json).
 HOST_KP: tuple[float, ...] = _by_pattern(

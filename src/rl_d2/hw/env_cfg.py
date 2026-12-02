@@ -17,8 +17,9 @@ robot behind HIM Arena differs from Unitree's own deployment:
     robot whose joint friction, latency and foot contact nobody has measured.
 
 Levels:
-  ``train``     what the first recipe (``hw_v1``) learns on.
-  ``train_v2``  the same with a wider foot-friction range (``hw_v2``, the submitted recipe).
+  ``train``     the first recipe's ranges (``hw_v1``).
+  ``train_v2``  the same with a wider foot-friction range (``hw_v2``).
+  ``train_v3``  ``train_v2`` with wider leg start poses (``hw_v3``, the submitted recipe).
   ``stress``    harder than ``train`` in every randomized quantity; used only to judge.
   ``nominal``   no randomization, no noise; used for parity tests.
 """
@@ -133,6 +134,12 @@ LEVELS: dict[str, Randomization] = {
 # covers the stress range on both sides. Nothing else changes.
 LEVELS["train_v2"] = replace(LEVELS["train"], foot_friction=(0.25, 2.6))
 
+# Third level (the submitted recipe, ``hw_v3``): the default pose itself changed to
+# the host's handoff stance (see spec.DEFAULT_POSE), and episodes start anywhere
+# within 0.15 rad of it per leg joint, which covers the difference between the
+# default and the stance the host actually holds (at most 0.09 rad).
+LEVELS["train_v3"] = replace(LEVELS["train_v2"], reset_leg_offset=0.15)
+
 # Commands the policy trains on. The hardware test uses vx 0.3-0.5 m/s and a slow
 # turn in place, well inside these.
 COMMAND_RANGES = {"lin_vel_x": (-0.5, 1.0), "lin_vel_y": (-0.4, 0.4), "ang_vel_z": (-1.0, 1.0)}
@@ -181,7 +188,7 @@ def robot_cfg(lag: tuple[int, int] = (0, 0)):
 
   cfg = get_g1_robot_cfg()
   cfg.init_state = EntityCfg.InitialStateCfg(
-    pos=(0.0, 0.0, 0.79),
+    pos=(0.0, 0.0, spec.DEFAULT_BASE_HEIGHT),
     joint_pos=dict(zip(spec.JOINT_NAMES, spec.DEFAULT_POSE, strict=True)),
     joint_vel={".*": 0.0},
   )
