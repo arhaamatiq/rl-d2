@@ -155,10 +155,11 @@ class ControllerCore(object):
     self.tilt_limit = 0.8  # rad. Past 46 degrees the policy is switched off for good.
     self.action_clip = 8.0  # Raw action clamp, far outside anything a healthy policy emits.
     self.cmd_accel = (0.6, 0.6, 1.2)  # m/s^2, m/s^2, rad/s^2 slew limit on the command.
-    # The policy runs once per ``decimation`` state messages. The count is measured,
-    # not assumed: 1 on a 50 Hz feed (Arena's simulator), 10 on a 500 Hz feed. Counting
-    # messages instead of timing them means a late or bunched message is still one
-    # control step, exactly as in training, and is never skipped.
+    # The policy runs once per ``decimation`` host observations. The host numbers every
+    # feedback sample (``observation_id``); how many of them make one 20 ms control step
+    # is measured, not assumed: 1 on Arena's 50 Hz simulator, 10 on a 500 Hz feed.
+    # Pacing on the host's own counter means a late, bunched or dropped message never
+    # changes the control rate, and the gait clock advances with the robot's time.
     self.decimation = 1
     self.assume_control_s = 8.0  # Start the schedule if the host never reports handoff.
     self.arm_ramp_s = 3.0  # Arms go from where the host held them to the policy's targets.
@@ -179,9 +180,11 @@ class ControllerCore(object):
     self.handoff_time = None
     self.handoff_seen_flag = False
     self.saw_control_key = False
-    self.arrivals = []  # arrival times of recent state messages, for the feed rate
-    self.feed_period = None
-    self.skip = 0
+    self.arrivals = []  # (arrival time, observation id) of recent state messages
+    self.feed_period = None  # seconds per host observation
+    self.fallback_id = 0  # counts messages if the feed carries no observation id
+    self.next_due_id = None  # host observation at which the next command is due
+    self.last_act_id = None
     self.clock_s = 0.0  # gait clock, seconds since the policy started
     self.steps = 0
     self.last_action = np.zeros(self.n, dtype=np.float64)
@@ -190,6 +193,8 @@ class ControllerCore(object):
     self.infer_ms = []
     self.max_abs_action = 0.0
     self.last_status = None
+    self.last_good_time = None  # last state that passed the standing gate, before arming
+    self.warned_extra_joints = False
 
   # ---- helpers ----------------------------------------------------------------------
   def _standing(self, q, tilt, gyro):
@@ -204,21 +209,37 @@ class ControllerCore(object):
         return "%s at %.2f rad" % (name, q[i])
     return None
 
-  def _measure_feed(self, now):
-    """Median spacing of the last state messages -> how many make one 20 ms control step."""
-    self.arrivals.append(now)
+  def _measure_feed(self, now, obs_id):
+    """Median time per host observation -> how many observations make one control step."""
+    self.arrivals.append((now, obs_id))
     if len(self.arrivals) > 101:
       del self.arrivals[0]
     if len(self.arrivals) >= 11 and (self.feed_period is None or len(self.arrivals) % 25 == 1):
-      gaps = sorted(self.arrivals[i + 1] - self.arrivals[i] for i in range(len(self.arrivals) - 1))
-      period = gaps[len(gaps) // 2]
-      if period > 0.0:
-        self.feed_period = period
-        decimation = max(1, int(round(self.dt / period)))
+      rates = []
+      for i in range(len(self.arrivals) - 1):
+        ids = self.arrivals[i + 1][1] - self.arrivals[i][1]
+        if ids > 0:
+          rates.append((self.arrivals[i + 1][0] - self.arrivals[i][0]) / ids)
+      rates.sort()
+      if rates and rates[len(rates) // 2] > 0.0:
+        self.feed_period = rates[len(rates) // 2]
+        decimation = max(1, int(round(self.dt / self.feed_period)))
         if decimation != self.decimation:
-          self._log("[rld2] state feed every %.1f ms: one policy step per %d messages"
-                    % (1000.0 * period, decimation))
+          self._log("[rld2] host observations every %.1f ms: one policy step per %d observations"
+                    % (1000.0 * self.feed_period, decimation))
           self.decimation = decimation
+
+  def _due(self, obs_id):
+    """Is a command due at this host observation? Returns control steps elapsed, or 0."""
+    if self.next_due_id is None:
+      self.next_due_id = obs_id
+    if obs_id < self.next_due_id:
+      return 0
+    behind = (obs_id - self.next_due_id) // self.decimation
+    self.next_due_id += (behind + 1) * self.decimation
+    elapsed_ids = self.decimation if self.last_act_id is None else obs_id - self.last_act_id
+    self.last_act_id = obs_id
+    return max(0.5, min(3.0, elapsed_ids / float(self.decimation)))
 
   def _target_command(self, now):
     if self.handoff_time is None:
@@ -283,8 +304,13 @@ class ControllerCore(object):
 
   # ---- one control tick -------------------------------------------------------------
   def wants_arm(self):
-    return self.mode == PREARM and self.gate_since is not None and (
-      self._clock() - self.gate_since >= self.gate_hold_s
+    """True once the robot has looked like it is standing for long enough, as of right now."""
+    now = self._clock()
+    return (
+      self.mode == PREARM
+      and self.gate_since is not None
+      and now - self.gate_since >= self.gate_hold_s
+      and now - self.last_good_time < 0.1  # never arm on a stale picture of the robot
     )
 
   def armed(self):
@@ -304,6 +330,12 @@ class ControllerCore(object):
     except (KeyError, TypeError, ValueError):
       self._enter_safe("state message without q, dq, quat or gyro")
       return None
+    if q.ndim == 1 and dq.ndim == 1 and q.shape[0] > self.n and dq.shape[0] == q.shape[0]:
+      # The Unitree SDK has 35 motor slots; the 29 body joints come first, in this order.
+      if not self.warned_extra_joints:
+        self.warned_extra_joints = True
+        self._log("[rld2] state carries %d joint slots; using the first %d" % (q.shape[0], self.n))
+      q, dq = q[: self.n], dq[: self.n]
     finite = (
       q.shape == (self.n,)
       and dq.shape == (self.n,)
@@ -323,13 +355,18 @@ class ControllerCore(object):
 
     gravity = projected_gravity(quat)
     tilt = tilt_from_gravity(gravity)
-    self._measure_feed(now)
+    obs_id = state.get("observation_id") if isinstance(state, dict) else None
+    if type(obs_id) is not int:
+      self.fallback_id += 1
+      obs_id = self.fallback_id
+    self._measure_feed(now, obs_id)
 
     if self.mode == PREARM:
       block = self._standing(q, tilt, gyro)
       if block is None:
         if self.gate_since is None:
           self.gate_since = now
+        self.last_good_time = now
       else:
         self.gate_since = None
         if self.gate_block is None or block.split(" ")[0] != self.gate_block.split(" ")[0]:
@@ -339,16 +376,14 @@ class ControllerCore(object):
 
     if self.mode == ACTIVE and tilt > self.tilt_limit:
       self._enter_safe("tilt %.2f rad past the %.2f rad limit" % (tilt, self.tilt_limit))
+    # One command per control period of host observations, in every mode.
+    periods = self._due(obs_id)
+    if not periods:
+      return None
     if self.mode == SAFE:
       # Nothing can be published before a session exists.
       return self._hold(q) if self.arm_time is not None else None
-
-    # ACTIVE. One policy step per ``decimation`` state messages.
-    if self.skip > 0:
-      self.skip -= 1
-      return None
-    self.skip = self.decimation - 1
-    elapsed = self.dt
+    elapsed = periods * self.dt
 
     if "control_ready" in state:
       self.saw_control_key = True
@@ -367,6 +402,8 @@ class ControllerCore(object):
     t0 = time.perf_counter()
     action = np.asarray(self.policy(obs), dtype=np.float64)
     self.infer_ms.append((time.perf_counter() - t0) * 1000.0)
+    if len(self.infer_ms) > 4000:
+      del self.infer_ms[:2000]
     if not np.isfinite(action).all():
       self._enter_safe("policy produced a non-finite action")
       return self._hold(q)

@@ -61,7 +61,10 @@ class Rld2Controller(Node):
     self.last_state_time = None
     self.last_publish_time = None
     self.max_state_gap = 0.0
-    feedback_qos = QoSProfile(depth=64, reliability=ReliabilityPolicy.BEST_EFFORT)
+    # Depth 1 on the feeds: if this process ever falls behind a fast feed it must act on
+    # the newest state, never on a backlog. Pacing uses the host's observation ids, so a
+    # dropped message costs nothing.
+    feedback_qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
     command_qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE)
     abort_qos = QoSProfile(
       depth=1,
@@ -117,7 +120,15 @@ class Rld2Controller(Node):
         del self.state_gaps[:200]
     self.last_state_time = now
 
-    frame = self.core.step(state)
+    try:
+      frame = self.core.step(state)
+    except Exception:  # noqa: BLE001  A controller bug must end in silence, not in motion.
+      import traceback
+
+      traceback.print_exc()
+      print("[rld2] controller error; publishing stopped", flush=True)
+      self.done = True
+      return
     if self.session_id is None:
       self.maybe_arm()
       return

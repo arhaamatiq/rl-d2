@@ -178,17 +178,32 @@ def test_bad_input_never_reaches_the_policy(tmp_path):
 
 def test_one_policy_step_per_control_period_on_a_fast_feed(tmp_path):
   core, clock, lines = make(tmp_path)
-  for _ in range(200):  # a 500 Hz state feed, standing
-    core.step(state())
+  for i in range(200):  # a 500 Hz state feed, standing
+    core.step(state(observation_id=i + 1))
     clock.t += 0.002
   assert core.decimation == 10 and core.wants_arm()
   core.armed()
   sent = 0
-  for _ in range(1000):
-    sent += core.step(state(control_ready=True)) is not None
+  for i in range(1000):
+    sent += core.step(state(control_ready=True, observation_id=201 + i)) is not None
     clock.t += 0.002
   assert sent == 100
-  assert any("one policy step per 10 messages" in line for line in lines)
+  assert any("one policy step per 10 observations" in line for line in lines)
+
+
+def test_fast_feed_with_dropped_messages_still_runs_at_50hz_and_keeps_time(tmp_path):
+  """Only every third message of a 500 Hz feed arrives; the control rate must not change."""
+  core, clock, _ = make(tmp_path)
+  for i in range(200):
+    core.step(state(observation_id=i + 1))
+    clock.t += 0.002
+  core.armed()
+  sent, start_clock = 0, core.clock_s
+  for i in range(0, 3000, 3):
+    sent += core.step(state(control_ready=True, observation_id=201 + i)) is not None
+    clock.t += 0.006
+  assert 298 <= sent <= 301  # 6 s at 50 Hz
+  assert core.clock_s - start_clock == pytest.approx(6.0, abs=0.05)  # the gait clock follows host time
 
 
 def test_every_message_is_a_step_on_a_50hz_feed_even_when_it_arrives_late_or_bunched(tmp_path):
@@ -197,10 +212,40 @@ def test_every_message_is_a_step_on_a_50hz_feed_even_when_it_arrives_late_or_bun
   arm(core, clock)
   rng = np.random.default_rng(1)
   sent = 0
-  for _ in range(500):
-    sent += core.step(state(control_ready=True)) is not None
+  for i in range(500):
+    sent += core.step(state(control_ready=True, observation_id=1000 + i)) is not None
     clock.t += float(rng.choice([0.003, 0.012, 0.020, 0.020, 0.020, 0.045]))
   assert core.decimation == 1 and sent == 500
+
+
+def test_a_lost_message_on_a_50hz_feed_advances_the_gait_clock_by_two_steps(tmp_path):
+  core, clock, _ = make(tmp_path)
+  arm(core, clock)
+  core.step(state(control_ready=True, observation_id=500))
+  before = core.clock_s
+  clock.t += 0.04
+  assert core.step(state(control_ready=True, observation_id=502)) is not None
+  assert core.clock_s - before == pytest.approx(0.04)
+
+
+def test_does_not_arm_on_a_stale_picture(tmp_path):
+  core, clock, _ = make(tmp_path)
+  run(core, clock, state(), 30)
+  assert core.wants_arm()
+  clock.t += 0.5  # the state feed went quiet
+  assert not core.wants_arm()
+
+
+def test_thirty_five_slot_joint_arrays_use_the_first_29(tmp_path):
+  core, clock, lines = make(tmp_path)
+  wide = state()
+  wide["q"] = wide["q"] + [0.0] * 6
+  wide["dq"] = wide["dq"] + [0.0] * 6
+  run(core, clock, wide, 30)
+  assert core.wants_arm() and any("35 joint slots" in line for line in lines)
+  core.armed()
+  frame = core.step(dict(wide, control_ready=True))
+  assert frame is not None and len(frame["q"]) == 29
 
 
 def test_targets_never_leave_the_joint_limits(tmp_path):
