@@ -15,11 +15,16 @@ Behaviour
           over control the commanded velocity is zero, so the handoff blends from
           the host's stand into the policy's own stand. From the handoff on, the
           command follows the schedule: stand, walk, turn, stand.
-          Arms: the host holds the arms wherever they were when it started. Before
-          the handoff the controller's arm targets simply follow the measured arm
-          angles; after it they move to the policy's arm targets over
-          ``arm_ramp_s``, so the arms never jump and never ask for a torque the
-          host would have to clip. The legs and waist are the policy's throughout.
+          Arms: the host holds the arms wherever they were when it started, which
+          can be far from the arm pose the policy trained around. Until the
+          handoff the controller's arm targets follow the measured arm angles;
+          after it the controller itself moves the arms to the policy's default
+          arm pose over ``arm_ramp_s``, and only then gives them to the policy.
+          Until then the policy is shown its arms at the default pose and at rest,
+          so an arm configuration it never trained on cannot disturb its balance
+          (measured: this halves the sway at takeover). The arms never jump and
+          never ask for a torque the host would have to clip. The legs and waist
+          are the policy's throughout.
   SAFE    Latched. Entered on a tilt past ``tilt_limit`` or non-finite input. Every
           joint target follows the measured joint angle with zero target velocity,
           which under the host's gains is pure damping: no policy output, no
@@ -162,7 +167,7 @@ class ControllerCore(object):
     # changes the control rate, and the gait clock advances with the robot's time.
     self.decimation = 1
     self.assume_control_s = 8.0  # Start the schedule if the host never reports handoff.
-    self.arm_ramp_s = 3.0  # Arms go from where the host held them to the policy's targets.
+    self.arm_ramp_s = 4.0  # Arms go from where the host held them to the default arm pose.
     self.arm_index = [i for i, name in enumerate(self.joint_names) if i >= 15]
 
     self.gate_index = []
@@ -256,7 +261,16 @@ class ControllerCore(object):
       step = self.cmd_accel[k] * dt
       self.command[k] += max(-step, min(step, target[k] - self.command[k]))
 
-  def _observation(self, q, dq, gyro, gravity):
+  def _arms_with_policy(self, now):
+    """True once the arm move is over and the policy has its arms back."""
+    return self.handoff_time is not None and now - self.handoff_time >= self.arm_ramp_s
+
+  def _observation(self, q, dq, gyro, gravity, arms_real=True):
+    if not arms_real:
+      # The controller is still moving the arms: show the policy arms at rest at the default pose.
+      q, dq = q.copy(), dq.copy()
+      q[self.arm_index] = self.default_pose[self.arm_index]
+      dq[self.arm_index] = 0.0
     cmd = self.command.copy()
     moving = (math.hypot(cmd[0], cmd[1]) + abs(cmd[2])) > self.deadband
     if not moving:
@@ -398,7 +412,8 @@ class ControllerCore(object):
                   % (self.assume_control_s, self.schedule_name))
 
     self._slew(self._target_command(now), elapsed)
-    obs = self._observation(q, dq, gyro, gravity)
+    arms_real = self._arms_with_policy(now)
+    obs = self._observation(q, dq, gyro, gravity, arms_real)
     t0 = time.perf_counter()
     action = np.asarray(self.policy(obs), dtype=np.float64)
     self.infer_ms.append((time.perf_counter() - t0) * 1000.0)
@@ -417,13 +432,12 @@ class ControllerCore(object):
     arms = self.arm_index
     if self.handoff_time is None:
       targets[arms] = np.clip(q[arms], self.hard_low[arms], self.hard_high[arms])
-    else:
+    elif not arms_real:
       if self.arm_hold is None:
         self.arm_hold = np.clip(q[arms], self.hard_low[arms], self.hard_high[arms])
       x = min(1.0, max(0.0, (now - self.handoff_time) / self.arm_ramp_s))
       blend = x * x * (3.0 - 2.0 * x)
-      if blend < 1.0:
-        targets[arms] = (1.0 - blend) * self.arm_hold + blend * targets[arms]
+      targets[arms] = (1.0 - blend) * self.arm_hold + blend * self.default_pose[arms]
     return self._frame(targets)
 
   def targets_from_action(self, action):

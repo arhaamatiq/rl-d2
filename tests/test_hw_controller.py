@@ -136,7 +136,29 @@ def test_arms_follow_measurement_before_handoff_and_ramp_after(tmp_path):
     biggest = max(biggest, float(np.max(np.abs(now_q - previous))))
     previous = now_q
   assert frame["q"][15:] == pytest.approx(list(spec.DEFAULT_POSE[15:]))  # zero-action policy: default arm pose
-  assert biggest < 0.012  # under 0.6 rad/s at 50 Hz for a 0.87 rad elbow move
+  assert biggest < 0.006  # under 0.3 rad/s at 50 Hz for a 0.6 rad elbow move
+
+
+def test_policy_is_shown_default_arms_until_the_arm_move_is_over(tmp_path):
+  core, clock, _ = make(tmp_path)
+  arm(core, clock)
+  q = np.array(spec.DEFAULT_POSE)
+  q[15:] = 0.0
+  dq = np.zeros(29)
+  dq[15:] = 0.7
+  lo, hi = spec.obs_slices()["joint_pos"]
+  vlo, vhi = spec.obs_slices()["joint_vel"]
+  gravity = np.array([0.0, 0.0, -1.0])
+  shown = core._observation(q, dq, np.zeros(3), gravity, arms_real=False)
+  assert shown[lo:hi][15:] == pytest.approx(np.zeros(14)) and shown[vlo:vhi][15:] == pytest.approx(np.zeros(14))
+  real = core._observation(q, dq, np.zeros(3), gravity, arms_real=True)
+  assert real[lo:hi][15:] == pytest.approx(-np.array(spec.DEFAULT_POSE[15:])) and real[vlo:vhi][15:] == pytest.approx(0.7)
+  assert not core._arms_with_policy(clock.t)  # before the handoff
+  core.step(state(control_ready=True))
+  clock.t += core.arm_ramp_s - 0.1
+  assert not core._arms_with_policy(clock.t)
+  clock.t += 0.2
+  assert core._arms_with_policy(clock.t)
 
 
 def test_command_changes_are_slew_limited(tmp_path):

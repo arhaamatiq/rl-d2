@@ -126,8 +126,14 @@ class Perturbation:
         "start": float(start), "duration": duration,
         "force": [impulse / duration * math.cos(angle), impulse / duration * math.sin(angle), 0.0],
       })
+    # Where the arms are when the session starts: the kit's start pose, straight down, or
+    # anywhere in between and around. On the robot this is wherever the operator left them.
+    kind = int(seed) % 3
+    arm_start = None if kind == 0 else "hanging" if kind == 1 else rng.uniform(-0.25, 0.25, size=14) + np.tile(
+      rng.uniform(0.0, 1.0) * np.array([0.2, 0.2, 0.0, 1.28, 0.0, 0.0, 0.0]), 2) * np.array([1, 1, 1, 1, 1, 1, 1, 1, -1, 1, 1, 1, 1, 1])
     return Perturbation(
       seed=seed,
+      arm_start=arm_start,
       latency_s=float(rng.uniform(0.002, 0.012 * k)),
       latency_jitter_s=float(rng.uniform(0.0, 0.004 * k)),
       foot_friction=float(rng.uniform(0.5 / k, 2.0)),
@@ -145,7 +151,8 @@ class Perturbation:
 
   def describe(self):
     out = {k: v for k, v in self.__dict__.items() if k not in ("encoder_bias", "pushes", "arm_start")}
-    out["arm_start"] = self.arm_start if isinstance(self.arm_start, (str, type(None))) else "custom"
+    out["arm_start"] = ("kit start pose" if self.arm_start is None else self.arm_start
+                        if isinstance(self.arm_start, str) else "random")
     out["pushes"] = [{"start": round(p["start"], 2), "impulse_ns": round(
       float(np.linalg.norm(p["force"])) * p["duration"], 2)} for p in self.pushes]
     out["encoder_bias_max"] = None if self.encoder_bias is None else float(np.max(np.abs(self.encoder_bias)))
@@ -241,8 +248,14 @@ class Session:
         m.dof_damping[dof] = 500.0
         m.dof_frictionloss[dof] = 200.0
     if p.torso_mass_scale != 1.0 or p.armature_scale != 1.0:
-      mujoco.mj_setConst(m, self.plant.data)
-      mujoco.mj_forward(m, self.plant.data)
+      # mj_setConst leaves the data in the model's reference configuration, which would
+      # silently replace the kit's start pose. Put the state back afterwards.
+      data = self.plant.data
+      saved = data.qpos.copy(), data.qvel.copy(), data.ctrl.copy(), float(data.time)
+      mujoco.mj_setConst(m, data)
+      data.qpos[:], data.qvel[:], data.ctrl[:] = saved[0], saved[1], saved[2]
+      data.time = saved[3]
+      mujoco.mj_forward(m, data)
     if p.arm_start is not None:
       # Where the operator left the arms before the session. The kit's keyframe has
       # them raised and bent; "hanging" is straight down at the robot's sides.
