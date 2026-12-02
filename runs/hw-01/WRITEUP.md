@@ -1,0 +1,131 @@
+# RL-D2 on HIM's G1: test request for hardware run 1
+
+Draft for Ethan Aldrich, HIM Robotics. Numbers marked (sim) are from simulation
+only; nothing here has touched a robot.
+
+## What this is
+
+RL-D2 is a PPO training speedrun for G1 locomotion (mjlab on MuJoCo Warp,
+rsl_rl with the rollout and update captured as CUDA graphs:
+<https://github.com/leggedrobotics/rsl_rl/pull/307>). The policy in this
+submission was trained from scratch in **TRAIN_MIN minutes on one RTX 4090**
+and has never run on hardware. The question for this run is the simplest one:
+does a policy trained that fast stand and walk on your robot.
+
+Repository and branch: <https://github.com/arhaamatiq/rl-d2/tree/hardware>.
+Everything about this submission is under `runs/hw-01/`.
+
+## What the container does
+
+* One linux/arm64 image, one entrypoint, built from your kit's template
+  (`ros:foxy-ros-base`, your `him_safety_interfaces`). Python 3.8 and NumPy only;
+  the policy is a 98→512→256→128→29 MLP evaluated in NumPy (INFER_MS ms per step
+  inside the container). Nothing is installed or downloaded at start.
+* Reads `/safety/policy_observation`, `/safety/policy_state` and `/safety/abort`.
+  Uses only `q`, `dq`, `quat`, `gyro` and the startup flags from the state.
+  Required sensors: joint state and IMU. No camera, lidar or base state.
+* Arms once through `/safety/checker/arm`, then publishes all 29 slots of
+  `JointCommand` on `/safety/precheck` with the checker's session and observation
+  ids and an increasing sequence: position targets, zero velocity and torque
+  targets, and your profile's gains. Never touches `rt/lowcmd`, `rt/arm_sdk` or
+  the safety stops. Stops publishing on any abort.
+* **It only arms a robot that is standing.** Until the pelvis has been within 20°
+  of upright, nearly still, with the legs in a standing configuration for 0.3 s,
+  it sends nothing and logs why.
+* After arming it runs the policy with a zero velocity command, so your startup
+  blend goes from your stand into the policy's stand. When the state reports
+  `control_ready` the schedule below starts. Arm targets follow the measured arm
+  angles until then and move to the policy's arm pose over 3 s afterwards.
+* If the pelvis tilts past 0.8 rad, or any input is non-finite, it switches for
+  the rest of the session to targets that follow the measured joints with zero
+  target velocity (damping only under your gains). It does not try to recover.
+
+## Test plan
+
+One session is the schedule below, 37 s after handoff, then standing until you
+stop it. Three sessions, please, with the robot returned to the start mark
+between them.
+
+| after handoff | command | expected (sim) |
+|---|---|---|
+| 0 – 10 s | stand | no stepping, pelvis drift under 2 cm |
+| 10 – 15 s | forward 0.3 m/s | about 1.3 m |
+| 15 – 19 s | forward 0.5 m/s | about 1.8 m more |
+| 19 – 22 s | stand | stops within about 1 s |
+| 22 – 28 s | turn left 0.4 rad/s in place | about 135° |
+| 28 – 31 s | stand | |
+| 31 – 37 s | turn right 0.4 rad/s in place | back to roughly the walking heading |
+| 37 s on | stand | until stopped |
+
+Command changes are ramped at 0.6 m/s² and 1.2 rad/s². The path is open loop:
+in your simulator the robot ends about END_X m ahead of the start and END_Y m
+to the side. **Space needed: a clear, flat, hard, dry lane about 5 m long and 2 m
+wide**, start mark 0.5 m from one end, nothing downrange. A gantry or spotter
+for the first session would be welcome; nobody should push the robot.
+
+If the lane is shorter, the same image runs shorter schedules, selected with the
+environment variable `RLD2_SCHEDULE` (or `G1_TASK_COMMAND`, which your compose
+file already passes through): `stand` (10 s stand only), `walk_short` (stand,
+then 0.3 m/s for 4 s, about 1.1 m), `turn_only` (stand, turn left, turn right).
+A stand-only first session followed by the full schedule would be the most
+conservative order.
+
+Success for run 1: all three sessions complete with no fall and no safety stop.
+
+## Video
+
+* Two fixed cameras, one side-on to the walking lane and one head-on from the far
+  end, whole body in frame for the whole session, including the 5 s before
+  handoff and 5 s after the last stand.
+* Unedited, real time, with audio if convenient (footfalls are informative).
+* Floor marks every 1 m along the lane, visible in the side view.
+* One file per session, named with the session number.
+
+## Logs
+
+Per session, time-stamped on one clock:
+
+1. `rt/lowstate` at full rate: joint position, velocity, estimated torque, IMU quaternion and gyro, motor temperatures, battery voltage if present.
+2. Every command sent to the motors after your checker and motor gate (position, velocity, gains, torque), and the precheck commands as received.
+3. The safety checker's report and any abort reason, with its thrash telemetry.
+4. `/safety/policy_state` as published, or at least its rate and the time `control_ready` went true.
+5. The container's stdout. It prints the policy hash, the arming decision, the handoff time, the active command, inference time and state-feed timing every 2 s, and on an abort how stale its last state and last command were.
+6. The image sha256 you ran and the profile (gains, limits) that was active.
+
+## What will be measured from them
+
+* Falls and safety stops: count, time, reason.
+* Speed tracking: mean forward speed over each walk segment against 0.3 and 0.5 m/s (from the floor marks and video time), yaw rate over each turn against 0.4 rad/s.
+* Standing: drift and joint motion over the first 10 s.
+* Torque margin: peak per-joint torque against your profile limits, especially ankle pitch.
+* Sim against real, same schedule: joint trajectories, gait period (0.6 s in sim), thrash score, base angular rates.
+
+## Questions that would lower the risk before the run
+
+1. **Gains.** Does the robot run the gains in `g1_type5.template.json` (hip 150/2, knee 200/4, ankle 40/2, waist and arms 60/1.5)? The policy is trained on exactly those; your checker replaces whatever a controller sends.
+2. **IMU.** Is `quat` in `/safety/policy_state` the pelvis IMU orientation, w-x-y-z, with body x forward, y left, z up, and `gyro` in rad/s in the same frame, as in the kit simulator?
+3. **State feed.** At what rate does `/safety/policy_state` arrive on the robot, and does it carry `control_ready` and `policy_handoff_at_secs` as in the simulator?
+4. **Waist.** Are waist roll and pitch free or mechanically locked on your unit? (The policy passes in your plant either way.)
+5. **Arms at start.** Where are the arms when a session starts? (Any pose works; they are moved slowly after handoff.)
+6. **Environment variables.** Can a session set `RLD2_SCHEDULE` or `G1_TASK_COMMAND` for the container, or should each schedule be a separate image?
+
+## Evidence so far (all simulation)
+
+EVIDENCE_TABLE
+
+## Two things about the kit worth knowing
+
+* **`--counterfactuals` cannot report `simulation_checks_complete` for any
+  controller with kit `e93c492-v1`.** `check_report.py` requires a policy handoff
+  in all six start poses, but in the five non-standing poses your startup balance
+  controller, which runs as soon as a first command is accepted and ignores the
+  submission until handoff, trips `base_angular_speed_limit` at 0.35–0.60 s with
+  `policy_handoff_at_secs: null`. Your template controller does the same
+  (`runs/hw-01/baseline/`). This submission therefore sends no command in those
+  poses and reports `no_command` with zero violations; the standing pose passes.
+* **On Docker Desktop for Mac the simulator needed one host setting to start**
+  (`net.core.fb_tunnels_only_for_init_net=1` in the Docker VM; otherwise the
+  isolated network namespace has tunnel devices and `bridge.py` refuses to
+  start), and it stops runs with `loop_progress`, `action_timeout`,
+  `postcheck_timeout` or `checked_command_expired` whenever the host stalls for
+  0.2 s. That happened to the template as well and with no commands being sent.

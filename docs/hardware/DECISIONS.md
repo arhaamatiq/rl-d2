@@ -158,3 +158,51 @@ limitation to raise with HIM, not as a pass.
    or container in it.
 3. `rl_d2.hw.stress_eval`: mjlab on GPU, thousands of robots, harder
    randomization than training, with Arena's stops recomputed.
+
+## H13. Tracking weights 1.5 (linear) and 2.5 (yaw), and sensor latency in training
+Three 15-minute development runs on development seeds 201 to 203, judged with the
+stress evaluator on 2,048 robots:
+
+| run | change | failures (falls) | walk error | turn yaw error | standing yaw error |
+|---|---|---|---|---|---|
+| dev1 | reference weights 1.0 / 1.0 | 10 (0) | 0.175 m/s | 0.31 rad/s | 0.21 rad/s |
+| dev2 | tracking 1.5 / 2.5 | 5 (0) | 0.163 | 0.22 | 0.11 |
+| dev3 | dev2 + sensor latency 0–20 ms in training | 0 (0) | 0.182 | 0.21 | 0.09 |
+
+In Arena's plant, dev1 turned at 0.27 rad/s for a 0.4 rad/s command and dev3 at
+0.37 to 0.40. A sensitivity sweep on dev2 showed its five stops came from latency
+the policy had never trained on: with training-level latency and everything else
+at stress level it had none. Sensor latency (each IMU and encoder term delayed by
+0 or 1 control step) was therefore added to training. The stress level keeps
+longer actuation latency than training (30 ms against 20 ms).
+
+## H14. The hardware bar, fixed before the first official run
+A checkpoint is hardware-qualified in simulation when, on 2,048 robots at the
+`stress` level, seed 9001, playing the run-1 schedule: no robot falls and none
+trips an Arena motion stop (base angular speed over 6 rad/s, or the checker's
+thrash score at or above 1.5 for 0.5 s, both judged from 2 s on, the host's own
+startup window); and mean velocity error is at most 0.20 m/s on the walk
+segments, 0.25 rad/s on the turn segments and 0.12 m/s on the stand segments.
+Time-to-hardware-bar is the wall-clock time of the first checkpoint that passes,
+from a cold start, checkpoints every 30 s, as in the v1 rules.
+
+What the first official run showed about this bar: its zero-failure clause sits
+at the noise floor. Of the 40 checkpoints trained for more than 10 minutes, 6
+passed and the rest failed with 1 to 6 robots of 2,048 (82 of 81,920 pooled,
+0.10%), and the same checkpoint scored 0 and 2 on two evaluations (MuJoCo Warp
+is not bitwise repeatable and the noise stream differs). The pass time is
+reported as measured, together with the pooled failure rate, which is the
+steadier number.
+
+## H15. Recipe `hw_v2`: foot friction 0.25–2.6 in training (was 0.35–2.0)
+First official run (`hw_v1`, seed 0, 30 minutes, commit `dc76c3c`): first
+checkpoint to pass the bar at 8.9 minutes; final checkpoint 0 falls and 2 stops
+in 2,048 on its dedicated evaluation, 7 of 2,048 with 0.5 m/s pushes.
+A per-robot diagnostic of the failures (`runs/hw-01/training/diagnosis.md`)
+found that in 7 of 8 failed robots foot friction was above 1.9, the top of the
+stress range and at or past the top of the training range; the eighth was at the
+slippery end. Arena's plant has foot friction 2.0. So the one weak corner of the
+policy was the kit's own nominal contact condition. `hw_v2` widens the training
+range to 0.25–2.6 and changes nothing else. The bar is not changed: it still
+judges at 0.25–2.2, which training now covers on both sides (the one quantity in
+which the judge is no longer harder than training).

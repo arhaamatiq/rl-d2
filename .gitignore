@@ -22,3 +22,4 @@ results/dev/
 deploy/arena/.venv-kit/
 deploy/arena/.kit/
 deploy/arena/out/
+runs/hw-01/training/*/checkpoints/
