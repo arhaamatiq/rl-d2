@@ -207,6 +207,12 @@ class Session:
     self.max_tilt = 0.0
     self.min_height = np.inf
     self.max_thrash = 0.0
+    # The takeover itself: worst tilt, horizontal speed and drift in the 3 s after handoff,
+    # while the command is still "stand". On the robot this is the moment that matters most.
+    self.handoff_pos = None
+    self.handoff_tilt = 0.0
+    self.handoff_speed = 0.0
+    self.handoff_drift = 0.0
     self._wrap_physics()
 
   # ---- plant variations (attributes of the kit's MjModel, set after it is built) -------
@@ -370,6 +376,12 @@ class Session:
         break
       if self.handoff_sim_time is None and state.get("control_ready"):
         self.handoff_sim_time = self.runner.sim_time
+        self.handoff_pos = np.asarray(state["position"][:2], dtype=float)
+      if self.handoff_sim_time is not None and self.runner.sim_time - self.handoff_sim_time <= 3.0:
+        self.handoff_tilt = max(self.handoff_tilt, math.acos(max(-1.0, min(1.0, float(state["upright"])))))
+        self.handoff_speed = max(self.handoff_speed, float(np.hypot(*state["base_velocity"][:2])))
+        self.handoff_drift = max(self.handoff_drift, float(np.linalg.norm(
+          np.asarray(state["position"][:2], dtype=float) - self.handoff_pos)))
 
       # Robot feedback -> checker -> policy observation (same host, same instant).
       self.supervisor.state({"q": list(state["q"]), "dq": list(state["dq"])}, False, now,
@@ -490,6 +502,9 @@ class Session:
         "tilt_fall_limit_rad": 1.0,
         "pelvis_height_min_m": round(self.min_height, 4),
         "pelvis_height_fall_limit_m": 0.28,
+        "handoff_tilt_peak_rad": round(self.handoff_tilt, 4),
+        "handoff_speed_peak_mps": round(self.handoff_speed, 3),
+        "handoff_drift_m": round(self.handoff_drift, 3),
         "per_joint_torque_fraction": {n: round(float(v), 3) for n, v in zip(names, torque_frac, strict=True)},
       }
     return {
@@ -589,7 +604,8 @@ def main():
       print(f"{pose:10s} seed={seed!s:5s} {'PASS' if row['passed'] else 'FAIL':4s} status={row['status']:13s} "
             f"reason={row['reason']!s:28s} t={row['seconds']:5.1f} "
             f"torque={m.get('torque_peak_fraction_of_limit')} thrash={m.get('thrash_peak_weighted_rms')} "
-            f"tilt={m.get('tilt_peak_rad')}", flush=True)
+            f"tilt={m.get('tilt_peak_rad')} handoff: tilt={m.get('handoff_tilt_peak_rad')} "
+            f"speed={m.get('handoff_speed_peak_mps')} drift={m.get('handoff_drift_m')}", flush=True)
   n_pass = sum(r["passed"] for r in results)
   print(f"passed {n_pass}/{len(results)}")
   if args.out:

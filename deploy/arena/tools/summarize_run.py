@@ -129,8 +129,11 @@ def main() -> None:
   harness = {p.stem: load(p) for p in sorted(run.glob("harness_*.json"))}
   if harness:
     lines += ["### Arena's plant and checker, in-process replica", "",
-              "| case | runs | pass | peak torque / rating | thrash peak (limit 1.5) | tilt peak rad | warnings in report |",
-              "|---|---|---|---|---|---|---|"]
+              "Handoff columns are the worst values in the 3 s after the host hands over, command still \"stand\".",
+              "",
+              "| case | runs | pass | peak torque / rating | thrash peak (limit 1.5) | tilt peak rad | "
+              "handoff tilt rad | handoff speed m/s | handoff drift m | runs with warnings |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
     out["harness"] = {}
     for name, res in harness.items():
       ok = [r for r in res if r["margins"]]
@@ -138,12 +141,16 @@ def main() -> None:
       torque = max((r["margins"]["torque_peak_fraction_of_limit"] for r in ok), default=None)
       thrash = max((r["margins"]["thrash_peak_weighted_rms"] for r in ok), default=None)
       tilt = max((r["margins"]["tilt_peak_rad"] for r in ok), default=None)
+      h_tilt = max((r["margins"].get("handoff_tilt_peak_rad", 0.0) for r in ok), default=None)
+      h_speed = max((r["margins"].get("handoff_speed_peak_mps", 0.0) for r in ok), default=None)
+      h_drift = max((r["margins"].get("handoff_drift_m", 0.0) for r in ok), default=None)
       warn = sum(1 for r in res if r["warnings"])
       statuses = sorted({r["status"] for r in res})
       out["harness"][name] = {"runs": len(res), "passed": passed, "torque": torque, "thrash": thrash,
-                              "tilt": tilt, "runs_with_warnings": warn, "statuses": statuses}
+                              "tilt": tilt, "handoff_tilt": h_tilt, "handoff_speed": h_speed,
+                              "handoff_drift": h_drift, "runs_with_warnings": warn, "statuses": statuses}
       lines.append(f"| {name.replace('harness_', '').replace('_', ' ')} | {len(res)} | {passed} | {fmt(torque, 2)} | "
-                   f"{fmt(thrash, 2)} | {fmt(tilt, 2)} | {warn} runs |")
+                   f"{fmt(thrash, 2)} | {fmt(tilt, 2)} | {fmt(h_tilt, 2)} | {fmt(h_speed, 2)} | {fmt(h_drift, 2)} | {warn} |")
     lines.append("")
     nominal = harness.get("harness_nominal")
     if nominal and nominal[0].get("tracking"):

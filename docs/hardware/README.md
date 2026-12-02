@@ -35,7 +35,7 @@ Why that policy cannot go on a robot as it is:
 |---|---|
 | observes base linear velocity | joints and IMU only |
 | gains 40–99 N m/rad (mjlab defaults) | Arena applies its own: hip 150, knee 200, ankle 40, others 60 |
-| standing pose with bent knees (−0.31 / 0.67 / −0.36) | host hands over from −0.1 / 0.3 / −0.2 |
+| no notion of a host that balances the robot first and then hands over | a controller that arms only a standing robot and takes over from the host's crouch without a jolt |
 | randomizes friction, CoM, encoder bias | also gains, motor strength, joint friction and inertia, latency, mass |
 | a network file | a linux/arm64 container speaking Arena's ROS 2 safety interface |
 

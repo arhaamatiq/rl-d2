@@ -56,11 +56,11 @@ action, the torque authority the Unitree rule gives its arm joints) and the
 5 N m wrist joints 0.03. First attempt used 0.25 everywhere; the light arm links
 then produced most of the joint-acceleration penalty under action noise.
 
-## H5. Default pose: Unitree HOME, which is also where the host leaves the robot
-Legs −0.1 / 0.3 / −0.2 (hip pitch / knee / ankle pitch). The kit's startup
-controller (GR00T balance) holds exactly these leg angles before handoff, so the
-one-second handoff blend starts next to the policy's own neutral. Arms use
-Unitree's 0.35 / ±0.18 / 0.87 (shoulder pitch / roll / elbow).
+## H5. Default pose (superseded by H16)
+First choice: Unitree HOME, legs −0.1 / 0.3 / −0.2, arms 0.35 / ±0.18 / 0.87, on the
+assumption that the kit's startup controller (GR00T balance, whose own
+`DEFAULT_ANGLES` are those leg values) holds the robot there before handoff. It
+does not. See H16.
 
 ## H6. Rewards: Unitree's set, plus an alive bonus and a rescaled acceleration penalty
 Terms, weights and shapes are the Unitree reference's (velocity tracking, gait
@@ -206,3 +206,29 @@ policy was the kit's own nominal contact condition. `hw_v2` widens the training
 range to 0.25–2.6 and changes nothing else. The bar is not changed: it still
 judges at 0.25–2.2, which training now covers on both sides (the one quantity in
 which the judge is no longer harder than training).
+
+## H16. Recipe `hw_v3`: the default pose is the host's handoff stance
+`hw_v2` (seed 0, commit `31238b0`) fixed the friction corner: its final checkpoint
+had 0 falls and 1 motion stop in 8,192 stress-randomized robots. It then failed
+3 of 32 perturbed runs (and 1 of 16 harder ones) in Arena's plant, where `hw_v1`'s
+final checkpoint had passed all 48. All four failures were the same event: the
+robot tipped over 1.3 to 1.9 s after handoff, long before any push.
+
+Cause, from the joint traces (`runs/hw-01/training/diagnosis.md`): at handoff the
+host's balance controller is holding hip pitch −0.40, knee +0.74, ankle pitch −0.35
+at 0.756 m pelvis height. That is a crouch, 0.3 to 0.44 rad per joint away from the
+Unitree HOME pose both recipes used as their default. The policy's first act was
+therefore to stand the robot up by 4 cm during the host's one-second blend, with
+partial authority, from a start it never trained on. `hw_v1`'s policy did it with
+a forward lurch (0.3 m/s at a zero command); `hw_v2`'s leaned back and, with a
+lighter torso, fell.
+
+Fix: the default pose is now mjlab's `KNEES_BENT_KEYFRAME` (legs −0.312 / 0.669 /
+−0.363, arms 0.2 / ±0.2 / 0.6), within 0.09 rad of the host's stance on every leg
+joint, and the pose of Arena's own `g1-walker-99-v1` contract. Training also
+starts each episode anywhere within 0.15 rad of it per leg joint. Nothing else
+changes from `hw_v2`. The in-process harness now reports the takeover directly
+(worst tilt, horizontal speed and drift in the 3 s after handoff).
+
+What this cost: two official 30-minute runs that are not the submitted policy.
+What it bought: the failure was found in a simulator instead of on HIM's robot.
