@@ -14,3 +14,10 @@ everything the simulator wrote. Copied here unedited, except that the eleven
 The image tested here is a rebuild, not the archive in `runs/hw-01/`: same
 commit, same policy hash and same files under `/submission`, different image id
 (`image.json` in this folder against `../image.json`).
+
+A second run of the same job, on the later commit `b5d25b2` (controller and
+policy unchanged), also completed 5 of 5:
+<https://github.com/arhaamatiq/rl-d2/actions/runs/46867906552>. Its outputs are
+in that run's artifact and are not copied here. In the same run the
+`hosted-archive` job reported that the archive URL in `g1-runner.json` does not
+answer yet, which is correct until `submission.tar` is hosted.
