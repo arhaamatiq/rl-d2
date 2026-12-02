@@ -49,6 +49,8 @@ class Rld2Controller(Node):
   def __init__(self):
     super().__init__("rld2_controller")
     self.core = ControllerCore(BUNDLE_DIR, schedule=pick_schedule())
+    if (os.environ.get("RLD2_HEADING_HOLD") or "").strip() == "0":
+      self.core.heading_hold = False  # yaw rate then follows the schedule only
     self.session_id = None
     self.arming = None
     self.next_arm_time = 0.0  # a refused arm request is retried once a second, not every tick
@@ -78,9 +80,9 @@ class Rld2Controller(Node):
     self.create_subscription(Abort, ABORT, self.on_abort, abort_qos)
     self.arm_client = self.create_client(Trigger, ARM)
     meta = self.core.policy.meta
-    print("[rld2] controller up: policy %s (%s), schedule %r, %d-d observation"
+    print("[rld2] controller up: policy %s (%s), schedule %r, %d-d observation, heading hold %s"
           % (meta.get("policy_sha256", "?")[:12], meta.get("source", "?"),
-             self.core.schedule_name, self.core.obs_dim), flush=True)
+             self.core.schedule_name, self.core.obs_dim, "on" if self.core.heading_hold else "off"), flush=True)
 
   # ---- inputs -----------------------------------------------------------------------
   def on_abort(self, message):

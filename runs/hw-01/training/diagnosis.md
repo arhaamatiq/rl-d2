@@ -82,3 +82,24 @@ Seed 9, pelvis pitch and forward speed through the takeover (command: stand):
 Both policies stand the robot up from the crouch during the blend. One lurches forward
 and recovers; the other leans back and does not. Unperturbed, the takeover drift was
 9 cm (`hw_v1`) and 7 cm (`hw_v2`), so nominal runs hid it.
+
+## `hw_v3` seed 0, final checkpoint: which stress-randomized robots still fail
+
+`scripts/debug/hw_diag_failures.py` on the final checkpoint (`policy_0058.pt`), stress
+level, 2,048 robots per seed. Population: foot friction uniform 0.25 to 2.2.
+
+| seed | event | time | command at the time | foot friction | torso mass scale |
+|---|---|---|---|---|---|
+| 9001 | fall | 12.2 s | forward 0.3 m/s | 1.94 | 0.94 |
+| 9003 | fall | 21.4 s | stand, just stopped from 0.5 m/s | 1.80 | 1.22 |
+| 9003 | base rotation over 6 rad/s | during the first walk | forward 0.3 m/s | 2.16 | not recorded |
+
+A fourth robot, on checkpoint k=44, tripped the thrash stop at 2.5 s with foot
+friction 1.0. Three of four at friction 1.8 or more, where a fifth of the robots
+live. Rerunning a checkpoint on the same seed does not reproduce the same count
+(k=36: 2 failures in the scan, 0 on the rerun; k=56: 2 and 0), so these are
+marginal events decided by sensor noise, concentrated at high friction, not a
+fixed set of bad robots. Arena's plant has foot friction 2.0 with a different
+foot contact model (four spheres per foot); there the same policy passed every
+perturbed session.
+

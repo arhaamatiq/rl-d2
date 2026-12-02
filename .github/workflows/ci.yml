@@ -18,7 +18,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked --extra cpu --group dev
+      # No display or EGL on the runner: the hardware-track parity tests build a
+      # simulation but never render, so MuJoCo's GL context is switched off.
       - run: uv run pytest -m "not gpu" -q
+        env:
+          MUJOCO_GL: disable
 
   docker-build:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

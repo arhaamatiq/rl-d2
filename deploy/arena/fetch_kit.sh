@@ -14,7 +14,7 @@ fi
 mkdir -p "$dest"
 zip="$dest/g1-builder-kit-e93c492-v1.zip"
 curl -fsSL -A "rl-d2-build" -o "$zip" "$url"
-got="$(shasum -a 256 "$zip" 2>/dev/null | cut -d' ' -f1 || sha256sum "$zip" | cut -d' ' -f1)"
+if command -v sha256sum >/dev/null 2>&1; then got="$(sha256sum "$zip" | cut -d' ' -f1)"; else got="$(shasum -a 256 "$zip" | cut -d' ' -f1)"; fi
 if [[ "$got" != "$sha" ]]; then
   echo "kit sha256 mismatch: got $got, expected $sha" >&2
   echo "Arena may have published a new kit. Check the docs before changing the pin." >&2

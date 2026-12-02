@@ -14,6 +14,7 @@
 # set, once per Docker start:
 #   docker run --rm --privileged --network host ros:foxy-ros-base sysctl -w net.core.fb_tunnels_only_for_init_net=1
 set -uo pipefail
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 tar="${1:?path to submission.tar}"; out="${2:?output directory}"; repeats="${3:-1}"; seconds="${4:-60}"
 mode="${5:-both}"
@@ -21,6 +22,7 @@ kit="$here/.kit/g1-builder-kit"
 "$here/fetch_kit.sh" >/dev/null
 mkdir -p "$out" "$kit/containers/upload"
 out="$(cd "$out" && pwd)"
+tar="$(cd "$(dirname "$tar")" && pwd)/$(basename "$tar")"
 rm -f "$kit/containers/upload/"*.tar "$kit/containers/upload/"*.tar.gz
 cp "$tar" "$kit/containers/upload/submission.tar"
 ifaces="$(docker run --rm --network none ros:foxy-ros-base python3 -c "import socket; print(','.join(sorted(n for _, n in socket.if_nameindex())))" 2>/dev/null)"
@@ -31,7 +33,7 @@ fi
 cd "$kit"
 {
   echo "kit: $(basename "$kit") sha256 of zip 42b235a847bd89ff2ce63bbc56ff6c157e9fb2617abe72cb4d2fff7f2038222c"
-  echo "archive: $tar sha256 $(shasum -a 256 "$tar" | cut -d' ' -f1)"
+  echo "archive: $tar sha256 $(sha256 "$tar")"
   echo "host: $(uname -srm); docker $(docker version --format '{{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}')"
 } > "$out/commands.txt"
 for i in $(seq 1 "$repeats"); do

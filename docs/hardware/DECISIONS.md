@@ -274,3 +274,80 @@ transient and raised the perturbed one (it holds the policy away from the
 targets it is asking for exactly when it needs them), so it is not in the
 controller.
 
+## H18. The submitted policy is the final checkpoint of `hw_v3` seed 0, not a hand-picked one
+`hw_v3` seed 0 (commit `cf7fe82`, one RTX 4090, cold start, 30 minutes): the first
+checkpoint to meet the hardware bar came at 6.9 minutes of wall-clock time
+(5.6 minutes of training). After 10 minutes, 6 of 39 checkpoints meet the bar's
+zero-failure clause on its 2,048 robots and the rest miss it by 1 to 3 robots
+(48 of 79,872 pooled, 0.06%), the same noise floor as in H14.
+
+Could a better checkpoint be picked from the run? Tested, with the answer fixed
+in advance: switch away from the final checkpoint only if a candidate has zero
+failures both on the seeds used to pick it and on seeds never used for anything.
+
+| checkpoint | seeds 9001–9004 (used to pick) | seeds 9005–9008 (fresh) |
+|---|---|---|
+| k=55 (29.0 min) | 0 of 8,192 | 1 fall of 8,192 |
+| k=42 (22.5 min) | 0 of 8,192 | 1 fall + 1 stop of 8,192 |
+| k=58, final (30.0 min) | 4 falls of 8,192 | 1 fall + 1 stop of 8,192 |
+
+On fresh seeds the picked checkpoints are no better than the final one: their
+clean scores were the selection, not the policy. So the submission is the final
+checkpoint, the one nobody chose, and its honest stress figure is 5 falls and
+1 motion stop in 16,384 robots (0.04%) at a randomization level wider than
+training in every quantity. In Arena's own plant the same policy passed all 480
+perturbed sessions (H12, source 2).
+
+The brief asked for zero falls under harder randomization. That is met in
+Arena's plant and missed by 0.04% in the mjlab stress judge. Three of the four
+failed robots examined one by one (`runs/hw-01/training/diagnosis.md`) had foot
+friction of 1.8 or more, the top fifth of the stress range, so the weak corner
+of H15 is smaller than it was but not gone.
+
+## H19. Heading hold: the controller closes the heading loop the schedule leaves open
+The schedule commands speeds. Played open loop in Arena's plant with sensor and
+plant offsets but no pushes (128 sessions: encoder bias up to 0.01 rad, IMU tilt
+bias up to 0.02 rad, friction 0.5 to 2.0, mass, latency), the robot kept its
+balance every time and did not keep its direction: at the end of the 9 s walk
+its heading was off by −1.06 to +0.84 rad (5th to 95th percentile) and it was
+up to 2.7 m to the side of the line it started on. The policy tracks yaw *rate*
+from the gyro to within about 0.1 rad/s, and nothing integrates the error.
+
+The training command generator already had a heading mode (30% of robots:
+yaw-rate command = stiffness × heading error). The controller now does the
+same: the IMU yaw at the handoff, plus the integral of the scheduled yaw rate,
+is the heading reference, and while the robot is told to move the yaw-rate
+command gets `1.0/s × heading error`, limited to ±0.3 rad/s. A robot told to
+stand is given a zero command as before. If the IMU yaw jumps by more than
+0.5 rad between two control steps the hold switches itself off for the rest of
+the session, and `RLD2_HEADING_HOLD=0` disables it from outside.
+
+Same 128 sessions with the hold: heading at the end of the walk −0.08 to
++0.09 rad, sideways −0.40 to +0.49 m (worst 0.77 m), and the two in-place turns
+end within 0.11 rad of where they started. What remains is sideways drift the
+controller cannot see without a position estimate. The mjlab judge can play the
+schedule the same way (`--heading-hold`, gain and limit imported from the
+controller); the hardware bar and the checkpoint scans keep the plain schedule
+they were frozen with.
+
+## H20. The official check runs on a native arm64 Linux CI runner; the laptop's runs are kept as they are
+`sim.sh` is a real-time test with 0.2 s deadlines on the kit's own event loop,
+feed and motor gate. On the development Mac (16 GB, swap full, other work
+running) the image built at `c82a020` completed 2 of 20 official runs; the other
+18 stopped on `loop_progress`, `action_timeout`, `observation_timeout`,
+`postcheck_timeout`, `checked_command_expired` or `motor_gate_loop_timeout`, one
+of them 0.4 s before the end. None was a motion check, and in every one the
+controller's log shows it answering each state within milliseconds while the
+state feed itself had gaps of 75 to 270 ms. An idle container on the same
+machine measured scheduling stalls of 55 ms with nothing running. Earlier in
+the day, with the Mac quieter, development images had completed 11 of 13.
+
+So the official command now also runs where the kit expects to run: a GitHub
+Actions `ubuntu-24.04-arm` runner (`.github/workflows/arena-sim.yml`) builds the
+image from the commit, runs `bash sim.sh --seconds 60` five times and
+`--counterfactuals` once, fails unless all five standing runs report
+`simulation_checks_complete`, and uploads every output. The Mac's runs are in
+`runs/hw-01/` and `runs/hw-01/superseded/` unedited. The image in
+`runs/hw-01/submission.tar` is built on the Mac; the CI image is a rebuild of
+the same commit, and `image.json` in both places records commit and policy hash.
+

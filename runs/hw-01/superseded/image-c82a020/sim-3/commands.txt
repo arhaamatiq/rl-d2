@@ -1,0 +1,13 @@
+kit: g1-builder-kit sha256 of zip 42b235a847bd89ff2ce63bbc56ff6c157e9fb2617abe72cb4d2fff7f2038222c
+archive: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/submission.tar sha256 cbb9fc6cc86237fb8d3516337d6b7aec0be96981f4eb64359be008fbb9aa7744
+host: Darwin 25.5.0 arm64; docker 29.9.3 linux/arm64
+[2026-12-02T09:56:42Z] bash sim.sh --seconds 60 --output /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-3/run-01/standing
+  exit=2 review_required | violation action_timeout seconds 7.7
+[2026-12-02T09:57:59Z] bash sim.sh --seconds 60 --output /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-3/run-02/standing
+  exit=2 review_required | violation postcheck_timeout seconds 13.0
+[2026-12-02T09:59:19Z] bash sim.sh --seconds 60 --output /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-3/run-03/standing
+  exit=2 review_required | violation checked_command_expired seconds 12.1
+[2026-12-02T10:00:40Z] bash sim.sh --seconds 60 --output /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-3/run-04/standing
+  exit=2 review_required | violation observation_timeout seconds 59.6
+[2026-12-02T10:02:00Z] bash sim.sh --seconds 60 --output /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-3/run-05/standing
+  exit=2 review_required | violation observation_timeout seconds 9.7

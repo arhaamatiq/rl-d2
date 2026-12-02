@@ -550,11 +550,15 @@ def tracking_summary(rows, schedule_rows, handoff_time):
                      1 - 2 * (quat[:, 2] ** 2 + quat[:, 3] ** 2))
     forward = vel[:, 0] * np.cos(yaw) + vel[:, 1] * np.sin(yaw)
     lateral = -vel[:, 0] * np.sin(yaw) + vel[:, 1] * np.cos(yaw)
+    last = rows[int(np.nonzero(sel)[0][-1])]
     out.append({
       "command": [vx, vy, wz], "seconds": seconds,
       "mean_vx": round(float(forward.mean()), 3), "mean_vy": round(float(lateral.mean()), 3),
       "mean_wz": round(float(vel[:, 5].mean()), 3),
       "vx_error": round(float(forward.mean() - vx), 3), "wz_error": round(float(vel[:, 5].mean() - wz), 3),
+      # Where the pelvis is when the segment ends: x, y in metres and heading in radians,
+      # in the frame the session started in (x forward, y left).
+      "end_pose": [round(float(last["pos"][0]), 3), round(float(last["pos"][1]), 3), round(float(yaw[-1]), 3)],
     })
   return out
 
@@ -604,6 +608,7 @@ def main():
   ap.add_argument("--arms", default=None, choices=("hanging",), help="start with the arms straight down")
   ap.add_argument("--lock-waist", action="store_true", help="waist roll and pitch mechanically locked")
   ap.add_argument("--latency-ms", type=float, default=None, help="fixed state-to-command latency")
+  ap.add_argument("--no-pushes", action="store_true", help="seeded perturbations without the pushes")
   ap.add_argument("--out", type=Path, default=None)
   ap.add_argument("--save-trace", type=Path, default=None, help="write qpos rows of the first run (npz)")
   args = ap.parse_args()
@@ -618,6 +623,8 @@ def main():
       pert.lock_waist = True
     if args.latency_ms is not None:
       pert.latency_s, pert.latency_jitter_s = args.latency_ms / 1000.0, 0.0
+    if args.no_pushes:
+      pert.pushes = ()
   jobs = [(args.kit, args.bundle, pose, seed, pert, args.schedule, args.seconds, None)
           for pose in poses for seed, pert in cases]
   if args.save_trace:

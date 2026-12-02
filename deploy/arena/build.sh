@@ -5,6 +5,7 @@
 # OUT_DIR/image.json. Needs Docker with buildx; run on native arm64 (Apple Silicon
 # or arm64 Linux) so the same machine can then run the kit's timing checks.
 set -euo pipefail
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd -- "$here/../.." && pwd)"
 tag="${1:-rld2-g1:hw-01}"
@@ -28,7 +29,7 @@ docker run --rm --network none --entrypoint /bin/bash "$tag" -c \
   "source /opt/ros/foxy/setup.bash && source /submission/install/setup.bash && cd /submission && python3 selftest.py" \
   | tee "$out/selftest.json"
 docker save "$tag" -o "$out/submission.tar"
-tar_sha="$(shasum -a 256 "$out/submission.tar" 2>/dev/null | cut -d' ' -f1 || sha256sum "$out/submission.tar" | cut -d' ' -f1)"
+tar_sha="$(sha256 "$out/submission.tar")"
 size="$(wc -c < "$out/submission.tar" | tr -d ' ')"
 python3 - "$out/image.json" "$tag" "$inspect" "$tar_sha" "$size" "$commit" "$here/bundle/policy.json" <<'PY'
 import json, sys

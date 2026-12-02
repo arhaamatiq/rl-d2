@@ -23,6 +23,11 @@ joint speed against the ratings, thrash score and tilt.
 
 ``--pushes`` adds horizontal velocity kicks during the walk and turn segments and
 is reported separately: the zero-failure requirement applies to the run without them.
+
+``--heading-hold`` plays the schedule the way the deployed controller does: each
+robot's yaw-rate command gets the controller's heading correction (same gain and
+limit, imported from the controller). The hardware bar and the checkpoint scan
+keep the plain schedule they were frozen with.
 """
 
 from __future__ import annotations
@@ -63,6 +68,14 @@ def controller_schedule(name: str = "run1"):
   from controller.core import SCHEDULES
 
   return SCHEDULES[name]
+
+
+def controller_heading_law() -> tuple[float, float]:
+  """(gain 1/s, limit rad/s) of the controller's heading hold."""
+  sys.path.insert(0, str(REPO_ROOT / "deploy" / "arena"))
+  from controller.core import HEADING_GAIN, HEADING_LIMIT
+
+  return HEADING_GAIN, HEADING_LIMIT
 
 
 def _fixed_command_cfg():
@@ -169,13 +182,14 @@ class Thrash:
 
 def run(checkpoint: Path, level: str = "stress", num_envs: int = 2048, seed: int = 9001,
         device: str = "cuda:0", pushes: bool = False, push_speed: float = 0.5,
-        schedule_name: str = "run1", tail_s: float = 5.0, overrides: dict | None = None) -> dict:
+        schedule_name: str = "run1", tail_s: float = 5.0, overrides: dict | None = None,
+        heading_hold: bool = False) -> dict:
   schedule = controller_schedule(schedule_name)
   env, total_s = make_eval_env(level, num_envs, seed, device, tail_s, schedule, overrides)
   try:
     return evaluate(env, total_s, schedule, checkpoint, level=level, seed=seed, device=device,
                     pushes=pushes, push_speed=push_speed, schedule_name=schedule_name,
-                    tail_s=tail_s, overrides=overrides)
+                    tail_s=tail_s, overrides=overrides, heading_hold=heading_hold)
   finally:
     env.close()
 
@@ -183,7 +197,7 @@ def run(checkpoint: Path, level: str = "stress", num_envs: int = 2048, seed: int
 @torch.no_grad()
 def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, seed: int, device: str,
              pushes: bool, push_speed: float, schedule_name: str, tail_s: float,
-             overrides: dict | None) -> dict:
+             overrides: dict | None, heading_hold: bool = False) -> dict:
   """One policy on an already-built evaluation env (same robots and draws for every policy)."""
   t_start = time.time()
   num_envs = env.num_envs
@@ -196,6 +210,10 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
 
   env.seed(seed)
   obs, _ = env.reset()
+  gain, limit = controller_heading_law()
+  yaw_ref = robot.data.heading_w.clone()  # the heading each robot starts with is its "forward"
+  start_xy = (robot.data.root_link_pos_w[:, :2] - env.scene.env_origins[:, :2]).clone()
+  start_yaw = yaw_ref.clone()
 
   # Segment bookkeeping.
   bounds, t0 = [], 0.0
@@ -243,8 +261,14 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
       if a <= t < b:
         target = torch.tensor(cmd, device=device)
     command += torch.clamp(target - command, -accel * dt, accel * dt)
-    term.vel_command_b[:] = command
-    term.vel_command_w[:] = command
+    sent = command.expand(N, 3).clone()
+    if heading_hold:
+      yaw_ref = yaw_ref + command[2] * dt
+      error = torch.atan2(torch.sin(yaw_ref - robot.data.heading_w), torch.cos(yaw_ref - robot.data.heading_w))
+      if float(torch.linalg.norm(command[:2]) + command[2].abs()) > spec.COMMAND_DEADBAND:
+        sent[:, 2] += torch.clamp(gain * error, -limit, limit)
+    term.vel_command_b[:] = sent
+    term.vel_command_w[:] = sent
 
     if k in push_steps:
       vel = robot.data.root_link_vel_w.clone()
@@ -333,6 +357,18 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
       "yaw_err_mean": float(yaw.mean()), "yaw_err_p95": pct(yaw, 0.95),
     })
 
+  # Where the surviving robots ended up, in the frame each one started in (x forward, y left).
+  d = (robot.data.root_link_pos_w[:, :2] - env.scene.env_origins[:, :2]) - start_xy
+  c0, s0 = torch.cos(start_yaw), torch.sin(start_yaw)
+  ahead, left = (c0 * d[:, 0] + s0 * d[:, 1])[survivors], (-s0 * d[:, 0] + c0 * d[:, 1])[survivors]
+  turned = torch.atan2(torch.sin(robot.data.heading_w - start_yaw), torch.cos(robot.data.heading_w - start_yaw))[survivors]
+  end_pose = {
+    "ahead_m": {"p05": pct(ahead, 0.05), "p50": pct(ahead, 0.5), "p95": pct(ahead, 0.95)},
+    "left_m": {"p05": pct(left, 0.05), "p50": pct(left, 0.5), "p95": pct(left, 0.95),
+               "min": float(left.min()) if left.numel() else float("nan"),
+               "max": float(left.max()) if left.numel() else float("nan")},
+    "heading_rad": {"p05": pct(turned, 0.05), "p50": pct(turned, 0.5), "p95": pct(turned, 0.95)},
+  }
   n_fail = int((~alive).sum())
   tj, tv = worst_joint(torque_frac, True)
   sj, sv = worst_joint(speed_frac, True)
@@ -344,6 +380,8 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
     "schedule": schedule_name,
     "pushes": bool(pushes),
     "push_speed_mps": push_speed if pushes else None,
+    "heading_hold": bool(heading_hold),
+    "end_pose": end_pose,
     "envs": N,
     "seed": seed,
     "seconds": total_s,
@@ -451,6 +489,8 @@ def main() -> None:
   ap.add_argument("--seed", type=int, default=9001)
   ap.add_argument("--device", default="cuda:0")
   ap.add_argument("--pushes", action="store_true")
+  ap.add_argument("--heading-hold", action="store_true",
+                  help="add the deployed controller's heading correction to the yaw-rate command")
   ap.add_argument("--push-speed", type=float, default=0.5)
   ap.add_argument("--schedule", default="run1")
   ap.add_argument("--set", action="append", default=[], metavar="FIELD=VALUE",
@@ -468,15 +508,16 @@ def main() -> None:
     ap.error("--checkpoint or --scan is required")
   overrides = {k: ast.literal_eval(v) for k, v in (item.split("=", 1) for item in args.set)}
   res = run(args.checkpoint, args.level, args.envs, args.seed, args.device, args.pushes,
-            args.push_speed, args.schedule, overrides=overrides)
-  brief = {k: res[k] for k in ("level", "pushes", "envs", "failures", "falls", "thrash_stops",
-                                "base_spin_stops", "eval_s")}
+            args.push_speed, args.schedule, overrides=overrides, heading_hold=args.heading_hold)
+  brief = {k: res[k] for k in ("level", "pushes", "heading_hold", "envs", "failures", "falls", "thrash_stops",
+                                "base_spin_stops", "eval_s", "end_pose")}
   brief["segments"] = [(s["command"], round(s["lin_err_mean"], 3), round(s["yaw_err_mean"], 3))
                        for s in res["segments"]]
   brief["margins"] = {k: (round(v["worst"], 3), v.get("joint")) for k, v in res["margins"].items()
                       if isinstance(v, dict) and "worst" in v}
   print(json.dumps(brief, indent=1))
-  brief["bar"] = bar_verdict(res) if not args.pushes and not overrides and args.level == BAR["level"] else None
+  plain = not args.pushes and not overrides and not args.heading_hold
+  brief["bar"] = bar_verdict(res) if plain and args.level == BAR["level"] else None
   print(json.dumps({"bar": brief["bar"]}))
   if args.out:
     args.out.parent.mkdir(parents=True, exist_ok=True)

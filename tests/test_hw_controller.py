@@ -286,3 +286,88 @@ def test_schedule_starts_without_a_handoff_flag_only_after_a_wait(tmp_path):
   assert core.handoff_time is None
   run(core, clock, state(), int(2.0 / 0.02))
   assert core.handoff_time is not None and any("no handoff flag" in line for line in lines)
+
+
+def yawed(angle):
+  h = 0.5 * angle
+  return (math.cos(h), 0.0, 0.0, math.sin(h))
+
+
+def walk_from(core, clock, yaw0=0.0, seconds=12.0):
+  """Arm, hand over while facing ``yaw0`` and run into the 0.3 m/s walk segment."""
+  run(core, clock, state(quat=yawed(yaw0)), 30)
+  core.armed()
+  run(core, clock, state(quat=yawed(yaw0), control_ready=True), int(seconds / 0.02))
+  assert core.command[0] == pytest.approx(0.3)
+
+
+def turn_to(core, clock, yaw_from, yaw_to):
+  """Rotate the measured heading slowly (0.02 rad per step), as a walking robot would."""
+  steps = max(1, int(round(abs(yaw_to - yaw_from) / 0.02)))
+  for k in range(1, steps + 1):
+    core.step(state(quat=yawed(yaw_from + (yaw_to - yaw_from) * k / steps), control_ready=True))
+    clock.t += 0.02
+
+
+def test_heading_hold_steers_back_to_the_heading_at_handoff(tmp_path):
+  core, clock, _ = make(tmp_path)
+  walk_from(core, clock, yaw0=1.0)  # "forward" is wherever the robot faced at the handoff
+  assert core.sent_command == pytest.approx((0.3, 0.0, 0.0), abs=1e-9)
+  turn_to(core, clock, 1.0, 1.2)  # the robot has veered 0.2 rad to its left
+  assert core.sent_command[0] == pytest.approx(0.3)
+  assert core.sent_command[2] == pytest.approx(-0.2, abs=1e-6)  # gain 1/s: turn right at 0.2 rad/s
+  assert core.command[2] == 0.0  # the schedule itself is untouched
+  turn_to(core, clock, 1.2, 1.9)  # far off: the correction is limited
+  assert core.sent_command[2] == pytest.approx(-core.heading_limit)
+  turn_to(core, clock, 1.9, 0.6)
+  assert core.sent_command[2] == pytest.approx(core.heading_limit)
+  assert core.status()["heading_error_max"] == pytest.approx(0.9, abs=1e-3)
+
+
+def test_heading_reference_wraps_at_pi(tmp_path):
+  core, clock, _ = make(tmp_path)
+  walk_from(core, clock, yaw0=math.pi - 0.05)
+  turn_to(core, clock, math.pi - 0.05, math.pi + 0.1)  # crosses the +pi / -pi seam
+  assert core.sent_command[2] == pytest.approx(-0.15, abs=1e-6)
+
+
+def test_no_heading_correction_while_told_to_stand(tmp_path):
+  core, clock, _ = make(tmp_path)
+  arm(core, clock)
+  run(core, clock, state(control_ready=True), 50)
+  turn_to(core, clock, 0.0, 0.3)  # turned on the spot during the opening stand
+  assert core.heading_error == pytest.approx(-0.3, abs=1e-6)
+  assert not core.sent_command.any()  # a robot told to stand is given a zero command
+
+
+def test_heading_reference_follows_a_scheduled_turn(tmp_path):
+  core, clock, _ = make(tmp_path, schedule="turn_only")
+  arm(core, clock)
+  run(core, clock, state(control_ready=True), 500)  # the opening 10 s stand
+  yaw = 0.0
+  for _ in range(200):  # 4 s into the +0.4 rad/s turn, the robot turning exactly as commanded
+    core.step(state(quat=yawed(yaw), control_ready=True))
+    yaw += core.command[2] * 0.02
+    clock.t += 0.02
+  assert core.command[2] == pytest.approx(0.4)
+  assert core.sent_command[2] == pytest.approx(0.4, abs=0.01)  # nothing to correct
+  for _ in range(50):  # the robot stops turning for a second: the reference keeps going
+    core.step(state(quat=yawed(yaw), control_ready=True))
+    clock.t += 0.02
+  assert core.sent_command[2] == pytest.approx(0.4 + core.heading_limit, abs=0.01)
+
+
+def test_a_yaw_jump_switches_heading_hold_off(tmp_path):
+  core, clock, lines = make(tmp_path)
+  walk_from(core, clock)
+  run(core, clock, state(quat=yawed(2.0), control_ready=True), 5)  # 2 rad in 20 ms is not a turn
+  assert not core.heading_hold and any("heading hold off" in line for line in lines)
+  assert core.sent_command == pytest.approx((0.3, 0.0, 0.0))
+
+
+def test_heading_hold_can_be_switched_off(tmp_path):
+  core, clock, _ = make(tmp_path)
+  core.heading_hold = False
+  walk_from(core, clock)
+  turn_to(core, clock, 0.0, 0.3)
+  assert core.sent_command == pytest.approx((0.3, 0.0, 0.0))

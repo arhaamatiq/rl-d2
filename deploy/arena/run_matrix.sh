@@ -20,6 +20,9 @@ h --pose standing --arms hanging --out "$out/harness_hanging_arms.json" | tail -
 h --pose standing --lock-waist --out "$out/harness_locked_waist.json" | tail -1
 h --pose standing --latency-ms 30 --out "$out/harness_latency_plus_1_step.json" | tail -1
 h --pose standing --latency-ms 45 --out "$out/harness_latency_plus_2_steps.json" | tail -1
+# The same kinds of offsets with nobody pushing the robot: where the open-loop schedule
+# takes it (end pose of every schedule segment), which sizes the test lane.
+h --pose standing --seeds 128 --seed-start 3000 --no-pushes --out "$out/harness_no_pushes.json" | grep -E "FAIL|^passed"
 # A larger batch on seeds the matrix above never used (1000 and up).
 if [[ "${BIG:-0}" != 0 ]]; then
   h --pose standing --seeds "$BIG" --seed-start 1000 --out "$out/harness_seeds_1000_up.json" | grep -E "FAIL|^passed"

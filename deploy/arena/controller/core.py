@@ -25,6 +25,13 @@ Behaviour
           (measured: this halves the sway at takeover). The arms never jump and
           never ask for a torque the host would have to clip. The legs and waist
           are the policy's throughout.
+          Heading: the schedule commands speeds, and a policy that tracks yaw
+          rate from a gyro does not hold a heading (in Arena's plant with sensor
+          offsets the walk veered up to a radian). So the controller keeps a
+          heading reference, the IMU yaw at the handoff plus the integral of the
+          scheduled yaw rate, and adds ``heading_gain`` x heading error to the
+          commanded yaw rate while the robot is told to move, limited to
+          ``heading_limit``. This is the heading mode the policy trained under.
   SAFE    Latched. Entered on a tilt past ``tilt_limit`` or non-finite input. Every
           joint target follows the measured joint angle with zero target velocity,
           which under the host's gains is pure damping: no policy output, no
@@ -77,6 +84,11 @@ SCHEDULES = {
 }
 DEFAULT_SCHEDULE = "run1"
 
+# Heading hold (see the module docstring). The training command generator used the same
+# law on 30% of robots: yaw-rate command = stiffness x heading error.
+HEADING_GAIN = 1.0  # 1/s
+HEADING_LIMIT = 0.3  # rad/s, the most the correction may add to the yaw-rate command
+
 
 def schedule_duration(name):
   return sum(row[0] for row in SCHEDULES[name])
@@ -95,6 +107,16 @@ def projected_gravity(quat_wxyz):
 
 def tilt_from_gravity(gravity):
   return math.acos(max(-1.0, min(1.0, -float(gravity[2]))))
+
+
+def yaw_from_quat(quat_wxyz):
+  """Heading (rotation about the vertical) of a w, x, y, z quaternion, in (-pi, pi]."""
+  w, x, y, z = (float(v) for v in quat_wxyz)
+  return math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+
+
+def wrap_angle(a):
+  return (a + math.pi) % (2.0 * math.pi) - math.pi
 
 
 class Policy(object):
@@ -168,6 +190,11 @@ class ControllerCore(object):
     self.decimation = 1
     self.assume_control_s = 8.0  # Start the schedule if the host never reports handoff.
     self.arm_ramp_s = 4.0  # Arms go from where the host held them to the default arm pose.
+    # Heading hold: yaw-rate correction = gain x heading error, while commanded to move.
+    self.heading_hold = True
+    self.heading_gain = HEADING_GAIN
+    self.heading_limit = HEADING_LIMIT
+    self.heading_jump = 0.5  # rad between two control steps: not a robot turning, a broken yaw
     self.arm_index = [i for i, name in enumerate(self.joint_names) if i >= 15]
 
     self.gate_index = []
@@ -194,7 +221,12 @@ class ControllerCore(object):
     self.steps = 0
     self.last_action = np.zeros(self.n, dtype=np.float64)
     self.arm_hold = None  # measured arm angles at the handoff
-    self.command = np.zeros(3, dtype=np.float64)
+    self.command = np.zeros(3, dtype=np.float64)  # the schedule's command, slew limited
+    self.sent_command = np.zeros(3, dtype=np.float64)  # what the policy was given
+    self.yaw_ref = None  # heading the robot should have, from the handoff on
+    self.yaw_last = None
+    self.heading_error = 0.0
+    self.heading_error_max = 0.0
     self.infer_ms = []
     self.max_abs_action = 0.0
     self.last_status = None
@@ -265,7 +297,27 @@ class ControllerCore(object):
     """True once the arm move is over and the policy has its arms back."""
     return self.handoff_time is not None and now - self.handoff_time >= self.arm_ramp_s
 
-  def _observation(self, q, dq, gyro, gravity, arms_real=True):
+  def _heading_correction(self, yaw, elapsed):
+    """Yaw-rate correction (rad/s) that steers the robot back to its heading reference."""
+    if not self.heading_hold or self.handoff_time is None:
+      self.yaw_last = yaw
+      return 0.0
+    if self.yaw_ref is None:
+      self.yaw_ref = yaw  # the way the robot faces when it is handed over is "forward"
+    else:
+      if abs(wrap_angle(yaw - self.yaw_last)) > self.heading_jump:
+        self.heading_hold = False
+        self.heading_error = 0.0
+        self._log("[rld2] IMU yaw jumped %.2f rad in one step; heading hold off, yaw rate follows the schedule only"
+                  % wrap_angle(yaw - self.yaw_last))
+        return 0.0
+      self.yaw_ref = wrap_angle(self.yaw_ref + self.command[2] * elapsed)
+    self.yaw_last = yaw
+    self.heading_error = wrap_angle(self.yaw_ref - yaw)
+    self.heading_error_max = max(self.heading_error_max, abs(self.heading_error))
+    return max(-self.heading_limit, min(self.heading_limit, self.heading_gain * self.heading_error))
+
+  def _observation(self, q, dq, gyro, gravity, arms_real=True, yaw_correction=0.0):
     if not arms_real:
       # The controller is still moving the arms: show the policy arms at rest at the default pose.
       q, dq = q.copy(), dq.copy()
@@ -274,11 +326,14 @@ class ControllerCore(object):
     cmd = self.command.copy()
     moving = (math.hypot(cmd[0], cmd[1]) + abs(cmd[2])) > self.deadband
     if not moving:
+      # A robot told to stand stands: no heading correction either.
       cmd[:] = 0.0
       phase = (0.0, 0.0)
     else:
+      cmd[2] += yaw_correction
       angle = 2.0 * math.pi * ((self.clock_s % self.period) / self.period)
       phase = (math.sin(angle), math.cos(angle))
+    self.sent_command = cmd
     parts = {
       "base_ang_vel": gyro,
       "projected_gravity": gravity,
@@ -413,7 +468,8 @@ class ControllerCore(object):
 
     self._slew(self._target_command(now), elapsed)
     arms_real = self._arms_with_policy(now)
-    obs = self._observation(q, dq, gyro, gravity, arms_real)
+    obs = self._observation(q, dq, gyro, gravity, arms_real,
+                            self._heading_correction(yaw_from_quat(quat), elapsed))
     t0 = time.perf_counter()
     action = np.asarray(self.policy(obs), dtype=np.float64)
     self.infer_ms.append((time.perf_counter() - t0) * 1000.0)
@@ -460,6 +516,10 @@ class ControllerCore(object):
       "handoff": self.handoff_time is not None,
       "handoff_from_flag": self.handoff_seen_flag,
       "command": [round(float(v), 3) for v in self.command],
+      "command_to_policy": [round(float(v), 3) for v in self.sent_command],
+      "heading_hold": self.heading_hold,
+      "heading_error": round(self.heading_error, 3),
+      "heading_error_max": round(self.heading_error_max, 3),
       "infer_ms_mean": round(float(np.mean(ms)), 4) if ms else None,
       "infer_ms_max": round(float(np.max(ms)), 4) if ms else None,
       "decimation": self.decimation,

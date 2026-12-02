@@ -44,16 +44,16 @@ Why that policy cannot go on a robot as it is:
 | path | what it is |
 |---|---|
 | `src/rl_d2/hw/spec.py` | Single source of truth: joint order, default pose, host gains, torque and position limits, action scale, observation layout |
-| `src/rl_d2/hw/env_cfg.py` | The hardware-matched task at three randomization levels: `train`, `stress`, `nominal` |
+| `src/rl_d2/hw/env_cfg.py` | The hardware-matched task and its randomization levels: training (`train_v3`), judging (`stress`, wider than training) and `nominal` |
 | `src/rl_d2/hw/mdp.py` | Gait clock, gait and stand rewards (ported from unitree_rl_mjlab), deadbanded command |
-| `src/rl_d2/hw/recipes.py` | `hw_v1` (CUDA-graph runner) and `hw_v1_stock` |
+| `src/rl_d2/hw/recipes.py` | `hw_v3` (CUDA-graph runner), the submitted recipe, and `hw_v3_stock`; `hw_v1` and `hw_v2` are the two earlier official runs, kept as commits |
 | `src/rl_d2/hw/stress_eval.py` | Judge: run-1 schedule on thousands of robots under harder randomization; the hardware bar; time-to-bar scan |
 | `src/rl_d2/hw/bundle.py`, `export.py` | Checkpoint → `policy.npz` + `policy.json` (NumPy only) |
 | `deploy/arena/controller/` | The controller that runs on the robot: ROS-free core plus the ROS 2 Foxy node |
 | `deploy/arena/Dockerfile`, `build.sh`, `entrypoint.sh`, `selftest.py` | The linux/arm64 image, with a build-time self-test |
 | `deploy/arena/fetch_kit.sh`, `run_sim.sh` | Fetch Arena's builder kit by URL and hash; run its simulator unmodified |
-| `deploy/arena/harness/kit_harness.py` | The kit's plant, checker and motor gate in-process, for seeded testing and margins |
-| `deploy/arena/tools/render_trace.py`, `package.sh` | Trace → MP4; assemble the upload ZIP |
+| `deploy/arena/harness/kit_harness.py`, `run_matrix.sh` | The kit's plant, checker and motor gate in-process, for seeded testing and margins; the fixed matrix of cases run for every submission |
+| `deploy/arena/tools/render_trace.py`, `tools/summarize_run.py`, `package.sh` | Trace → MP4; every number of a run from its artifacts; assemble the upload ZIP |
 | `deploy/arena/bundle/` | The policy that is in the submitted image |
 | `tests/test_hw_*.py` | Spec vs kit, controller behaviour, training env vs controller parity, mjlab G1 vs kit G1 |
 | `runs/hw-01/` | Everything about hardware run 1: image identity, simulator outputs, video, evaluations, write-up |
@@ -71,14 +71,22 @@ Why that policy cannot go on a robot as it is:
 
 ```
 train (RTX 4090)                 judge                         package and check                 robot
-rl_d2.hw.recipes: hw_v1  ─▶  rl_d2.hw.stress_eval   ─▶  rl_d2.hw.export ─▶ deploy/arena/bundle
+rl_d2.hw.recipes: hw_v3  ─▶  rl_d2.hw.stress_eval   ─▶  rl_d2.hw.export ─▶ deploy/arena/bundle
 4096 robots, CUDA graphs      2048 robots, stress DR         deploy/arena/build.sh ─▶ submission.tar (arm64)
-30 s wall-clock checkpoints   0 falls, 0 Arena stops         kit_harness.py: seeded, in-process
+30 s wall-clock checkpoints   falls and Arena stops counted  run_matrix.sh: seeded, in-process
                                                              run_sim.sh: the kit's own sim.sh    ─▶  HIM Arena runner
 ```
 
 One spec drives all four stages, and the tests fail if any two of them disagree
 about the robot.
+
+## How the work went (three official training runs, one submission)
+
+| run | what changed | what it showed | kept as |
+|---|---|---|---|
+| `hw_v1` seed 0 | first hardware-matched recipe | Walks in Arena's plant. Rare stops under stress traced to foot friction near 2.0, the kit's own value (H15). | commit `dc76c3c`, `runs/hw-01/training/hw_v1_s0/` |
+| `hw_v2` seed 0 | foot friction 0.25–2.6 in training | Friction corner fixed, but 4 of 48 perturbed takeovers from the host failed: the policy's default pose was far from the host's handoff stance (H16). | commit `31238b0`, `runs/hw-01/training/hw_v2_s0/` |
+| `hw_v3` seed 0 | default pose = the host's stance; controller owns the arms for 4 s after handoff (H17) | **Submitted.** Final checkpoint of a 30-minute run. | `runs/hw-01/` |
 
 ## Status
 

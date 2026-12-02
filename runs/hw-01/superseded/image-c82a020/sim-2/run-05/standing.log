@@ -1,0 +1,340 @@
+Loaded image: rld2-g1:hw-01
+ Image g1-desktop-sim:local Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 609B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.12kB done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/ros:foxy-ros-base
+#3 DONE 0.1s
+
+#4 [internal] load metadata for ghcr.io/astral-sh/uv:0.8.22
+#4 DONE 0.7s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 2B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/9] FROM docker.io/library/ros:foxy-ros-base@sha256:34fbe32f5b1cd3eb25f6becaaa1d293bad754d64c31d96e638e4b30ed82f9f8e
+#6 resolve docker.io/library/ros:foxy-ros-base@sha256:34fbe32f5b1cd3eb25f6becaaa1d293bad754d64c31d96e638e4b30ed82f9f8e 0.0s done
+#6 DONE 0.0s
+
+#7 FROM ghcr.io/astral-sh/uv:0.8.22@sha256:9874eb7afe5ca16c363fe80b294fe700e460df29a55532bbfea234a0f12eddb1
+#7 resolve ghcr.io/astral-sh/uv:0.8.22@sha256:9874eb7afe5ca16c363fe80b294fe700e460df29a55532bbfea234a0f12eddb1 0.0s done
+#7 DONE 0.0s
+
+#8 [internal] load build context
+#8 transferring context: 796B done
+#8 DONE 0.0s
+
+#9 [stage-0 8/9] RUN chmod +x /usr/local/bin/desktop_entry.sh
+#9 CACHED
+
+#10 [stage-0 6/9] RUN uv python install 3.12     && uv venv /opt/plant --python 3.12     && uv pip install --python /opt/plant/bin/python --no-cache        "numpy>=1.26,<3" "mujoco>=3.3.2,<3.4" "onnxruntime>=1.22,<2"        "onnx>=1.17,<2" "pyyaml>=6,<7"
+#10 CACHED
+
+#11 [stage-0 4/9] COPY ros2 /tmp/ros2
+#11 CACHED
+
+#12 [stage-0 5/9] RUN source /opt/ros/foxy/setup.bash     && colcon build --packages-select him_safety_interfaces        --base-paths /tmp/ros2        --build-base /opt/him_safety/build        --install-base /opt/him_safety/install     && rm -rf /tmp/ros2
+#12 CACHED
+
+#13 [stage-0 3/9] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential cmake python3-pip python3-colcon-common-extensions     ros-foxy-rosidl-default-generators ros-foxy-rmw-fastrtps-cpp     && rm -rf /var/lib/apt/lists/*
+#13 CACHED
+
+#14 [stage-0 7/9] COPY containers/sim/desktop_entry.sh /usr/local/bin/desktop_entry.sh
+#14 CACHED
+
+#15 [stage-0 2/9] COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /usr/local/bin/uv
+#15 CACHED
+
+#16 [stage-0 9/9] WORKDIR /workspace
+#16 CACHED
+
+#17 exporting to image
+#17 exporting layers done
+#17 exporting manifest sha256:12571767c80f1b47d4fa2b80e97218bc2cd6717b0b5f805ed33dd986ef80a5d7 done
+#17 exporting config sha256:840267f3c5b321870feb0f174f6c70e770edaf4f9c67774669f123dd3141cf0c done
+#17 exporting attestation manifest sha256:9f582a497bae3e7c5cdb1abbca825e77dff4eb7cda706c3e290382483af8375c done
+#17 exporting manifest list sha256:cc9b7c29b1d613b43c3808e88712fb12f0ee43b8a2826cf2ce83a8ad6401c7a4 done
+#17 naming to docker.io/library/g1-desktop-sim:local done
+#17 unpacking to docker.io/library/g1-desktop-sim:local done
+#17 DONE 0.1s
+
+#18 resolving provenance for metadata file
+#18 DONE 0.0s
+ Image g1-desktop-sim:local Built 
+Starting standing (Compose, loopback-only net, no eth0).
+ Container g1-desktop-sim-net-1 Creating 
+ Container g1-desktop-sim-net-1 Created 
+ Container g1-desktop-sim-sim-1 Creating 
+ Container g1-desktop-sim-sim-1 Created 
+ Container g1-desktop-sim-net-1 Starting 
+ Container g1-desktop-sim-net-1 Started 
+ Container g1-desktop-sim-sim-1 Starting 
+ Container g1-desktop-sim-sim-1 Started 
+ Container g1-desktop-sim-net-1 Running 
+ Container g1-desktop-sim-sim-1 Running 
+ Container g1-desktop-sim-submission-1 Recreate 
+ Container g1-desktop-sim-submission-1 Recreated 
+ Container g1-desktop-sim-submission-1 Starting 
+ Container g1-desktop-sim-submission-1 Started 
+container "c28c87790608910fe36d47b252e3e7a0f02a591e04bae96eea55ca9dd9e59383" exited with status code 1
+Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-2/run-05/standing/report.json
+{
+  "startup_balance_required": true,
+  "startup_phase": "fault",
+  "startup_stable": false,
+  "handoff_ready": false,
+  "policy_handoff_at_secs": 2.0000000000000013,
+  "control_ready": false,
+  "version": 1,
+  "status": "violation",
+  "reason": "action_timeout",
+  "detail": null,
+  "stop_time_seconds": 11.780000000000603,
+  "stop": {
+    "reason": "action_timeout",
+    "detail": null,
+    "time_secs": 11.780000000000603
+  },
+  "warnings": {},
+  "response_error_rad": {
+    "last": [
+      0.004498601255847778,
+      0.0010343716008917314,
+      -0.0021835196692288894,
+      0.061111129125635655,
+      -0.09415573122097937,
+      -0.019507265230782802,
+      0.0025294720862362174,
+      -0.0003345660879886872,
+      0.0015753606465662776,
+      0.06017883215011388,
+      -0.10059157662776042,
+      0.019338736581460878,
+      1.4954753750375232e-05,
+      -0.0011418821442319286,
+      0.011568682328803998,
+      0.016295242691244854,
+      -0.020569915293099705,
+      -0.005917504083420736,
+      0.021241446247037166,
+      -0.00015379823391496912,
+      0.004897430146690982,
+      -0.000590567963320781,
+      0.016220995310472747,
+      0.02079340449284628,
+      0.006009555111348741,
+      0.021222478019431668,
+      0.0001427152390388606,
+      0.004907366519543345,
+      0.0006010379063763885
+    ],
+    "max_abs": 0.2787546353301062
+  },
+  "commands": 585,
+  "steps": 2960,
+  "seconds": 16.936000000001492,
+  "lowstate": false,
+  "hardware_authorization": false,
+  "session_id": "sim-87adb9537a2d",
+  "pose": "standing",
+  "scene": null,
+  "safety_checks": true,
+  "control_path": "submission",
+  "checks": {
+    "command_protocol": true,
+    "command_limits": true,
+    "profile_gains": true,
+    "response_error": false,
+    "response_error_diagnostic": true,
+    "motor_temperature": false,
+    "battery": false,
+    "observation_freshness": true,
+    "action_timeout": true,
+    "robot_state_timeout": true,
+    "loop_timeout": true,
+    "joint_speed": true,
+    "base_angular_speed": true,
+    "fall": true,
+    "finite_simulation": true,
+    "thrash_monitoring": true,
+    "thrash_enforcement": true
+  },
+  "fall_check": true,
+  "trace": "/output/trace.npz",
+  "motion": {
+    "start_position": [
+      0.0,
+      0.0,
+      0.79
+    ],
+    "final_position": [
+      -0.08217052795135942,
+      -0.0069043223813741485,
+      0.09726944165517176
+    ],
+    "max_forward_position": 0.019630453622782346,
+    "minimum_pelvis_height": 0.09726944165517176,
+    "fell": true,
+    "upright_at_end": false
+  },
+  "thrash": {
+    "mode": "enforce",
+    "event": null,
+    "metrics": {
+      "reason": null,
+      "joint_indices": [],
+      "weighted_rms": 0.0001240056280503763,
+      "weighted_energy": 1.5377395788168276e-08,
+      "weighted_rms_limit": 1.5,
+      "persistence_elapsed_secs": 0.0,
+      "oscillatory_rms": [
+        8.152234536265594e-05,
+        1.6898225443451803e-05,
+        5.381688172938257e-05,
+        0.00020569297447396977,
+        0.0003973778133096042,
+        4.679041555990478e-05,
+        8.332996519343355e-05,
+        1.7593073795188895e-05,
+        4.266024458183096e-05,
+        0.00020672781844495395,
+        0.00039856531034002845,
+        4.0080899374163206e-05,
+        8.83625252337536e-07,
+        2.709334069618185e-07,
+        2.7546522049523114e-05,
+        7.390829910705351e-05,
+        5.4633156802778766e-05,
+        3.817135376329439e-05,
+        4.268874164063503e-05,
+        0.00012197670594088932,
+        1.3993706383631689e-05,
+        3.510084122042912e-05,
+        7.270745940881207e-05,
+        5.2277647171642856e-05,
+        4.246598911605571e-05,
+        3.870910103633921e-05,
+        0.0001144233336440034,
+        1.728518693841165e-05,
+        3.833837785766693e-05
+      ],
+      "activity_rms": [
+        0.0005634423482401556,
+        0.0020522700910563575,
+        0.0012575468428739878,
+        0.001087146073709213,
+        0.0041331120129254285,
+        0.000574907385020029,
+        0.0004856759015593619,
+        0.002051365426721319,
+        0.0012696903418055368,
+        0.0011524324645785149,
+        0.004394205631470465,
+        0.0005103442312851206,
+        5.079122383126521e-05,
+        4.602254502225981e-05,
+        0.0001601163689439506,
+        0.0007418539376808581,
+        0.0003231736454828051,
+        0.0003725631531149864,
+        0.0005027948651517525,
+        0.0013933100155454677,
+        0.0004186241320290243,
+        0.00024919502011098077,
+        0.0007281649744930688,
+        0.0003096357261596787,
+        0.00040687303835644533,
+        0.0004882962147054548,
+        0.0013255737299994975,
+        0.00047612525455505985,
+        0.00027309673679261207
+      ],
+      "joint_weights": [
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        2.0,
+        2.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        2.0,
+        2.0,
+        4.0,
+        4.0,
+        4.0,
+        3.0,
+        3.0,
+        3.0,
+        1.0,
+        0.25,
+        0.25,
+        0.25,
+        3.0,
+        3.0,
+        3.0,
+        1.0,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "energy_share": [
+        0.023520318098137316,
+        0.0010105831655561896,
+        0.01025007209485397,
+        0.14973687894283869,
+        0.27942618106959977,
+        0.003874125351594886,
+        0.02457492836621258,
+        0.0010954014424338692,
+        0.006440751477397933,
+        0.1512473252315224,
+        0.28109871305306466,
+        0.002842724550804954,
+        2.7632876568876177e-06,
+        2.5978554131650196e-07,
+        0.002685489182371399,
+        0.014498982931075781,
+        0.007922526750127539,
+        0.0038674637208266555,
+        0.0016123398000124796,
+        0.0032909681456118195,
+        4.331470806458864e-05,
+        0.00027252410792145965,
+        0.014031660301930924,
+        0.007254094180491929,
+        0.004786671363570106,
+        0.0013257329166852852,
+        0.002896003417566358,
+        6.608730449162711e-05,
+        0.0003251152520366448
+      ]
+    },
+    "sample_time_secs": 18086.680876823,
+    "thresholds": {
+      "weighted_rms_limit": 1.5,
+      "persistence_secs": 0.5
+    },
+    "control_path": "submission"
+  },
+  "execution": "docker_ros",
+  "policy": null
+}
+{
+  "status": "review_required",
+  "hardware_authorization": false,
+  "reports": [
+    {
+      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-2/run-05/standing/report.json",
+      "problem": "Review the recorded violation or runtime error."
+    }
+  ]
+}
