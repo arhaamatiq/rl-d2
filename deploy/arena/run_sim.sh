@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Run the builder kit's own simulator against submission.tar and keep everything it writes.
-#   deploy/arena/run_sim.sh TAR OUT_DIR [REPEATS] [SECONDS]
+#   deploy/arena/run_sim.sh TAR OUT_DIR [REPEATS] [SECONDS] [both|standing|counterfactuals]
 # For each repeat: `bash sim.sh --seconds S`, then `bash sim.sh --seconds S --counterfactuals`,
 # exactly the two commands in Arena's docs, each with --output so runs do not overwrite
-# each other. The kit is used unmodified; this script only places the archive in the
+# each other. The last argument limits a repeat to one of the two.
+#
+# The kit's simulator runs in real time and stops a run if its own event loop falls
+# 0.2 s behind. Run this on an otherwise idle machine. The kit is used unmodified; this script only places the archive in the
 # kit's containers/upload slot and collects the outputs.
 #
 # Docker Desktop (macOS/Windows) note: the kit refuses to start unless the sim network
@@ -13,6 +16,7 @@
 set -uo pipefail
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 tar="${1:?path to submission.tar}"; out="${2:?output directory}"; repeats="${3:-1}"; seconds="${4:-60}"
+mode="${5:-both}"
 kit="$here/.kit/g1-builder-kit"
 "$here/fetch_kit.sh" >/dev/null
 mkdir -p "$out" "$kit/containers/upload"
@@ -33,11 +37,15 @@ cd "$kit"
 for i in $(seq 1 "$repeats"); do
   run="$out/run-$(printf '%02d' "$i")"
   mkdir -p "$run"
-  echo "[$(date -u +%FT%TZ)] bash sim.sh --seconds $seconds --output $run/standing" | tee -a "$out/commands.txt"
-  bash sim.sh --seconds "$seconds" --output "$run/standing" > "$run/standing.log" 2>&1
-  echo "  exit=$? $(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d['status'])" "$run/standing/builder-check.json" 2>/dev/null)" | tee -a "$out/commands.txt"
-  echo "[$(date -u +%FT%TZ)] bash sim.sh --seconds $seconds --counterfactuals --output $run/counterfactuals" | tee -a "$out/commands.txt"
-  bash sim.sh --seconds "$seconds" --counterfactuals --output "$run/counterfactuals" > "$run/counterfactuals.log" 2>&1
-  echo "  exit=$? $(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d['status'])" "$run/counterfactuals/builder-check.json" 2>/dev/null)" | tee -a "$out/commands.txt"
+  if [[ "$mode" != counterfactuals ]]; then
+    echo "[$(date -u +%FT%TZ)] bash sim.sh --seconds $seconds --output $run/standing" | tee -a "$out/commands.txt"
+    bash sim.sh --seconds "$seconds" --output "$run/standing" > "$run/standing.log" 2>&1
+    echo "  exit=$? $(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); r=json.load(open(sys.argv[2])); print(d['status'], '|', r.get('status'), r.get('reason'), 'seconds', round(r.get('seconds', 0), 1))" "$run/standing/builder-check.json" "$run/standing/report.json" 2>/dev/null)" | tee -a "$out/commands.txt"
+  fi
+  if [[ "$mode" != standing ]]; then
+    echo "[$(date -u +%FT%TZ)] bash sim.sh --seconds $seconds --counterfactuals --output $run/counterfactuals" | tee -a "$out/commands.txt"
+    bash sim.sh --seconds "$seconds" --counterfactuals --output "$run/counterfactuals" > "$run/counterfactuals.log" 2>&1
+    echo "  exit=$? $(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d['status'])" "$run/counterfactuals/builder-check.json" 2>/dev/null)" | tee -a "$out/commands.txt"
+  fi
 done
 rm -f "$kit/containers/upload/submission.tar"

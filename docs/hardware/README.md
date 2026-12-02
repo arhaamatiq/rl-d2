@@ -1,0 +1,86 @@
+# Hardware track: RL-D2 on a real Unitree G1
+
+Goal: the policy this repo trains in minutes walks on a real 29-DoF G1 EDU, run
+by HIM Robotics through their Arena platform, on the first attempt: stand 10 s,
+walk forward at 0.3 and 0.5 m/s, turn slowly in place, no falls, no safety
+stops, clean logs back.
+
+This page is the map. It separates what existed before from what is new, and
+points at the evidence.
+
+| if you want | read |
+|---|---|
+| the result, numbers and exact commands for hardware run 1 | [`runs/hw-01/README.md`](../../runs/hw-01/README.md) |
+| what to send HIM (test plan, video and log requests, questions) | [`runs/hw-01/WRITEUP.md`](../../runs/hw-01/WRITEUP.md) |
+| why each design choice was made | [`DECISIONS.md`](DECISIONS.md) |
+| what could still go wrong on the robot | [`RISKS.md`](RISKS.md) |
+| how to rebuild, retest and resubmit | [`RUNBOOK.md`](RUNBOOK.md) |
+
+## Before: the v1 speedrun (tag `v1-speedrun`, branch `main`)
+
+A benchmark and a record. Nothing below was changed by the hardware work, and
+`git checkout v1-speedrun` reproduces it exactly.
+
+* **Task:** mjlab 1.6.0's stock `Mjlab-Velocity-Flat-Unitree-G1`, unmodified.
+* **Result:** time to a frozen robust-walking bar on one RTX 4090, stock 13.26 min →
+  Track A 4.69 min (2.83×), 5 seeds, cold start.
+* **How:** the whole rollout and the PPO update each replayed as one CUDA graph
+  (`src/rl_d2/systems`), plus KL 0.02, symmetry, 8 epochs, bf16, yaw weight 4.
+* **Where:** `src/rl_d2/{train,systems,eval}`, `bar/`, `results/`, `scripts/`,
+  `README.md`, `RULES.md`, `DECISIONS.md` (D1–D13), `LEDGER.md`.
+
+Why that policy cannot go on a robot as it is:
+
+| v1 policy | what the robot behind Arena needs |
+|---|---|
+| observes base linear velocity | joints and IMU only |
+| gains 40–99 N m/rad (mjlab defaults) | Arena applies its own: hip 150, knee 200, ankle 40, others 60 |
+| standing pose with bent knees (−0.31 / 0.67 / −0.36) | host hands over from −0.1 / 0.3 / −0.2 |
+| randomizes friction, CoM, encoder bias | also gains, motor strength, joint friction and inertia, latency, mass |
+| a network file | a linux/arm64 container speaking Arena's ROS 2 safety interface |
+
+## New: the hardware track (branch `hardware`)
+
+| path | what it is |
+|---|---|
+| `src/rl_d2/hw/spec.py` | Single source of truth: joint order, default pose, host gains, torque and position limits, action scale, observation layout |
+| `src/rl_d2/hw/env_cfg.py` | The hardware-matched task at three randomization levels: `train`, `stress`, `nominal` |
+| `src/rl_d2/hw/mdp.py` | Gait clock, gait and stand rewards (ported from unitree_rl_mjlab), deadbanded command |
+| `src/rl_d2/hw/recipes.py` | `hw_v1` (CUDA-graph runner) and `hw_v1_stock` |
+| `src/rl_d2/hw/stress_eval.py` | Judge: run-1 schedule on thousands of robots under harder randomization; the hardware bar; time-to-bar scan |
+| `src/rl_d2/hw/bundle.py`, `export.py` | Checkpoint → `policy.npz` + `policy.json` (NumPy only) |
+| `deploy/arena/controller/` | The controller that runs on the robot: ROS-free core plus the ROS 2 Foxy node |
+| `deploy/arena/Dockerfile`, `build.sh`, `entrypoint.sh`, `selftest.py` | The linux/arm64 image, with a build-time self-test |
+| `deploy/arena/fetch_kit.sh`, `run_sim.sh` | Fetch Arena's builder kit by URL and hash; run its simulator unmodified |
+| `deploy/arena/harness/kit_harness.py` | The kit's plant, checker and motor gate in-process, for seeded testing and margins |
+| `deploy/arena/tools/render_trace.py`, `package.sh` | Trace → MP4; assemble the upload ZIP |
+| `deploy/arena/bundle/` | The policy that is in the submitted image |
+| `tests/test_hw_*.py` | Spec vs kit, controller behaviour, training env vs controller parity, mjlab G1 vs kit G1 |
+| `runs/hw-01/` | Everything about hardware run 1: image identity, simulator outputs, video, evaluations, write-up |
+| `docs/hardware/` | This page, decisions, risks, runbook |
+
+**v1 files touched** (three, all additive; the v1 recipes behave exactly as before):
+
+| file | change |
+|---|---|
+| `src/rl_d2/train/recipes.py` | `get_recipe` imports `rl_d2.hw.recipes` when asked for an `hw_` recipe (3 lines) |
+| `src/rl_d2/systems/symmetry.py` | one mirror rule for the gait-clock observation (3 lines) |
+| `.gitignore` | `runs/hw-01/` is tracked; the kit, its venv and image archives are ignored |
+
+## How the pieces fit
+
+```
+train (RTX 4090)                 judge                         package and check                 robot
+rl_d2.hw.recipes: hw_v1  ─▶  rl_d2.hw.stress_eval   ─▶  rl_d2.hw.export ─▶ deploy/arena/bundle
+4096 robots, CUDA graphs      2048 robots, stress DR         deploy/arena/build.sh ─▶ submission.tar (arm64)
+30 s wall-clock checkpoints   0 falls, 0 Arena stops         kit_harness.py: seeded, in-process
+                                                             run_sim.sh: the kit's own sim.sh    ─▶  HIM Arena runner
+```
+
+One spec drives all four stages, and the tests fail if any two of them disagree
+about the robot.
+
+## Status
+
+The done-when list from the brief, with where the evidence is, lives at the top of
+[`runs/hw-01/README.md`](../../runs/hw-01/README.md).

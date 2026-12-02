@@ -167,13 +167,26 @@ class Thrash:
     return score
 
 
-@torch.no_grad()
 def run(checkpoint: Path, level: str = "stress", num_envs: int = 2048, seed: int = 9001,
         device: str = "cuda:0", pushes: bool = False, push_speed: float = 0.5,
         schedule_name: str = "run1", tail_s: float = 5.0, overrides: dict | None = None) -> dict:
-  t_start = time.time()
   schedule = controller_schedule(schedule_name)
   env, total_s = make_eval_env(level, num_envs, seed, device, tail_s, schedule, overrides)
+  try:
+    return evaluate(env, total_s, schedule, checkpoint, level=level, seed=seed, device=device,
+                    pushes=pushes, push_speed=push_speed, schedule_name=schedule_name,
+                    tail_s=tail_s, overrides=overrides)
+  finally:
+    env.close()
+
+
+@torch.no_grad()
+def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, seed: int, device: str,
+             pushes: bool, push_speed: float, schedule_name: str, tail_s: float,
+             overrides: dict | None) -> dict:
+  """One policy on an already-built evaluation env (same robots and draws for every policy)."""
+  t_start = time.time()
+  num_envs = env.num_envs
   policy = policy_io.load(checkpoint).to_torch(device)
   robot = env.scene["robot"]
   term = env.command_manager.get_term("twist")
@@ -351,13 +364,74 @@ def run(checkpoint: Path, level: str = "stress", num_envs: int = 2048, seed: int
     },
     "eval_s": time.time() - t_start,
   }
-  env.close()
+  return result
+
+
+# The hardware bar: what "hardware-qualified in simulation" means for a checkpoint.
+# Fixed before the official training run (docs/hardware/DECISIONS.md H14).
+BAR = {
+  "level": "stress",
+  "envs": 2048,
+  "seed": 9001,
+  "failures_max": 0,  # no fall and no Arena-style stop in any robot
+  "walk_lin_err_max": 0.20,  # m/s, mean over the walk segments, under stress noise
+  "turn_yaw_err_max": 0.25,  # rad/s, mean over the turn segments
+  "stand_lin_err_max": 0.12,  # m/s, mean over the stand segments
+}
+
+
+def bar_verdict(res: dict) -> dict:
+  walk = [s["lin_err_mean"] for s in res["segments"] if abs(s["command"][0]) > 0]
+  turn = [s["yaw_err_mean"] for s in res["segments"] if abs(s["command"][2]) > 0]
+  stand = [s["lin_err_mean"] for s in res["segments"] if not any(s["command"])]
+  checks = {
+    "failures": res["failures"] <= BAR["failures_max"],
+    "walk": max(walk) <= BAR["walk_lin_err_max"],
+    "turn": max(turn) <= BAR["turn_yaw_err_max"],
+    "stand": max(stand) <= BAR["stand_lin_err_max"],
+  }
+  return {
+    "passed": all(checks.values()), "checks": checks, "failures": res["failures"],
+    "walk_lin_err": max(walk), "turn_yaw_err": max(turn), "stand_lin_err": max(stand),
+  }
+
+
+def scan(run_dir: Path, every: int = 1, device: str = "cuda:0", start: int = 0) -> dict:
+  """Time-to-hardware-bar for a training run: judge its wall-clock checkpoints in order."""
+  rows = [json.loads(line) for line in (run_dir / "checkpoints.jsonl").read_text().splitlines()]
+  schedule = controller_schedule("run1")
+  env, total_s = make_eval_env(BAR["level"], BAR["envs"], BAR["seed"], device, 5.0, schedule)
+  out, first = [], None
+  try:
+    for row in rows:
+      if row["k"] < start or (row["k"] - start) % every:
+        continue
+      res = evaluate(env, total_s, schedule, run_dir / row["path"], level=BAR["level"],
+                     seed=BAR["seed"], device=device, pushes=False, push_speed=0.0,
+                     schedule_name="run1", tail_s=5.0, overrides=None)
+      verdict = bar_verdict(res)
+      entry = {"k": row["k"], "iteration": row["iteration"], "t_wall_s": row["t_wall_s"],
+               "t_train_s": row["t_train_s"], **verdict,
+               "thrash_worst": res["margins"]["thrash_weighted_rms"]["worst"]}
+      out.append(entry)
+      print(json.dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in entry.items()
+                        if k != "checks"}), flush=True)
+      if verdict["passed"] and first is None:
+        first = entry
+  finally:
+    env.close()
+  result = {"bar": BAR, "run": str(run_dir), "every": every, "first_pass": first, "checkpoints": out}
+  (run_dir / "hw_bar_scan.json").write_text(json.dumps(result, indent=1) + "\n")
   return result
 
 
 def main() -> None:
   ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-  ap.add_argument("--checkpoint", type=Path, required=True)
+  ap.add_argument("--checkpoint", type=Path, default=None)
+  ap.add_argument("--scan", type=Path, default=None, metavar="RUN_DIR",
+                  help="judge a run's checkpoints against the hardware bar, in order")
+  ap.add_argument("--every", type=int, default=1, help="with --scan: judge every Nth checkpoint")
+  ap.add_argument("--start", type=int, default=0, help="with --scan: first checkpoint index")
   ap.add_argument("--out", type=Path, default=None)
   ap.add_argument("--level", default="stress", choices=("train", "stress", "nominal"))
   ap.add_argument("--envs", type=int, default=2048)
@@ -371,6 +445,14 @@ def main() -> None:
   args = ap.parse_args()
   import ast
 
+  if args.scan is not None:
+    result = scan(args.scan, args.every, args.device, args.start)
+    first = result["first_pass"]
+    print("first passing checkpoint:", None if first is None else
+          {k: first[k] for k in ("k", "iteration", "t_wall_s", "t_train_s")})
+    return
+  if args.checkpoint is None:
+    ap.error("--checkpoint or --scan is required")
   overrides = {k: ast.literal_eval(v) for k, v in (item.split("=", 1) for item in args.set)}
   res = run(args.checkpoint, args.level, args.envs, args.seed, args.device, args.pushes,
             args.push_speed, args.schedule, overrides=overrides)
@@ -381,6 +463,8 @@ def main() -> None:
   brief["margins"] = {k: (round(v["worst"], 3), v.get("joint")) for k, v in res["margins"].items()
                       if isinstance(v, dict) and "worst" in v}
   print(json.dumps(brief, indent=1))
+  brief["bar"] = bar_verdict(res) if not args.pushes and not overrides and args.level == BAR["level"] else None
+  print(json.dumps({"bar": brief["bar"]}))
   if args.out:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(res, indent=1) + "\n")

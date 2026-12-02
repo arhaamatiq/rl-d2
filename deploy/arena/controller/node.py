@@ -58,6 +58,8 @@ class Rld2Controller(Node):
     self.last_report = time.monotonic()
     self.state_gaps = []
     self.last_state_time = None
+    self.last_publish_time = None
+    self.max_state_gap = 0.0
     feedback_qos = QoSProfile(depth=64, reliability=ReliabilityPolicy.BEST_EFFORT)
     command_qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE)
     abort_qos = QoSProfile(
@@ -78,8 +80,15 @@ class Rld2Controller(Node):
   # ---- inputs -----------------------------------------------------------------------
   def on_abort(self, message):
     if not self.done:
-      print("[rld2] abort from %s: %s. Publishing stopped." % (message.source, message.reason),
-            flush=True)
+      now = time.monotonic()
+      # How stale this side was when the abort arrived: tells a controller fault
+      # (old publish, fresh state) from a starved state feed (both old).
+      state_age = None if self.last_state_time is None else round(1000.0 * (now - self.last_state_time), 1)
+      publish_age = None if self.last_publish_time is None else round(1000.0 * (now - self.last_publish_time), 1)
+      print("[rld2] abort from %s: %s. Publishing stopped. last state %s ms ago, last command %s ms ago, "
+            "largest state gap this session %s ms"
+            % (message.source, message.reason, state_age, publish_age,
+               round(1000.0 * self.max_state_gap, 1)), flush=True)
     self.done = True
 
   def on_feedback(self, message):
@@ -99,7 +108,12 @@ class Rld2Controller(Node):
     self.last_observation_id = observation_id
     now = time.monotonic()
     if self.last_state_time is not None:
-      self.state_gaps.append(now - self.last_state_time)
+      gap = now - self.last_state_time
+      self.state_gaps.append(gap)
+      if self.session_id is not None:
+        self.max_state_gap = max(self.max_state_gap, gap)
+      if len(self.state_gaps) > 400:
+        del self.state_gaps[:200]
     self.last_state_time = now
 
     frame = self.core.step(state)
@@ -118,6 +132,7 @@ class Rld2Controller(Node):
     command.kd = frame["kd"]
     command.tau = frame["tau"]
     self.pub.publish(command)
+    self.last_publish_time = time.monotonic()
     self.sequence += 1
     self.published += 1
     if now - self.last_report >= 2.0:
@@ -147,6 +162,7 @@ class Rld2Controller(Node):
     status["commands"] = self.published
     status["state_period_ms"] = round(1000.0 * sum(gaps) / len(gaps), 2) if gaps else None
     status["state_period_max_ms"] = round(1000.0 * max(gaps), 2) if gaps else None
+    status["state_gap_session_max_ms"] = round(1000.0 * self.max_state_gap, 2)
     print("[rld2] " + json.dumps(status, sort_keys=True), flush=True)
 
 
