@@ -1,0 +1,370 @@
+"""Judge a hardware-track checkpoint: the run-1 command schedule under harder randomization.
+
+Every robot in the batch plays the same schedule the Arena controller will play
+on the real G1 (stand 10 s, walk 0.3 then 0.5 m/s, stop, turn in place both ways,
+stand), each with its own draw of the ``stress`` randomization level, which is
+wider than training in every quantity.
+
+A robot counts as failed if it
+  * falls (pelvis tilt past 1.0 rad or pelvis below 0.28 m: the kit's fall check), or
+  * would have tripped one of Arena's motion stops: base angular speed past
+    6 rad/s on any axis, or the checker's weighted joint-velocity oscillation
+    ("thrash") score at or above 1.5 for 0.5 s. The thrash score is recomputed here
+    with the same filter constants and joint weights as ``robot_safety/thrash.py``.
+
+It reports the failures, tracking error per schedule segment, and the worst and
+typical margins: torque against the profile ratings, distance to joint limits,
+joint speed against the ratings, thrash score and tilt.
+
+  python -m rl_d2.hw.stress_eval --checkpoint runs/x/checkpoints/policy_0040.pt \
+      --out runs/x/stress.json [--level stress] [--envs 2048] [--pushes]
+
+``--pushes`` adds horizontal velocity kicks during the walk and turn segments and
+is reported separately: the zero-failure requirement applies to the run without them.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import torch
+
+from rl_d2 import policy as policy_io
+from rl_d2.hw import spec
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+# Arena limits (builder kit e93c492-v1).
+FALL_TILT_RAD = 1.0
+FALL_HEIGHT_M = 0.28
+BASE_ANGULAR_SPEED_LIMIT = 6.0
+THRASH_LIMIT = 1.5
+THRASH_PERSIST_S = 0.5
+THRASH_FAST_HZ, THRASH_SLOW_HZ, THRASH_AVG_S = 25.0, 4.0, 0.15
+_LEG_W, _ARM_W = (4.0, 4.0, 4.0, 4.0, 2.0, 2.0), (3.0, 3.0, 3.0, 1.0, 0.25, 0.25, 0.25)
+THRASH_WEIGHTS = _LEG_W * 2 + (4.0,) * 3 + _ARM_W * 2
+CMD_ACCEL = (0.6, 0.6, 1.2)  # the controller's command slew limits
+
+
+def controller_schedule(name: str = "run1"):
+  """The schedule table from the controller itself, so the two cannot drift apart."""
+  sys.path.insert(0, str(REPO_ROOT / "deploy" / "arena"))
+  from controller.core import SCHEDULES
+
+  return SCHEDULES[name]
+
+
+def _fixed_command_cfg():
+  from dataclasses import dataclass as _dc
+
+  from mjlab.tasks.velocity.mdp.velocity_command import (
+    UniformVelocityCommand,
+    UniformVelocityCommandCfg,
+  )
+
+  class HeldVelocityCommand(UniformVelocityCommand):
+    """Holds whatever the evaluator writes into ``vel_command_b``."""
+
+    def _resample_command(self, env_ids):
+      for flag in (self.is_heading_env, self.is_standing_env, self.is_world_env, self.is_forward_env):
+        flag[env_ids] = False
+
+    def _update_command(self, env_ids=None):
+      del env_ids
+
+  @_dc(kw_only=True)
+  class HeldVelocityCommandCfg(UniformVelocityCommandCfg):
+    def build(self, env):
+      return HeldVelocityCommand(self, env)
+
+  return HeldVelocityCommandCfg, UniformVelocityCommandCfg
+
+
+def make_eval_env(level: str, num_envs: int, seed: int, device: str, extra_s: float, schedule):
+  from mjlab.envs import ManagerBasedRlEnv
+
+  from rl_d2.hw.env_cfg import make_hw_env_cfg
+
+  held_cfg, uniform_cfg = _fixed_command_cfg()
+  cfg = make_hw_env_cfg(level)
+  cfg.scene.num_envs = num_envs
+  cfg.seed = seed
+  total = sum(row[0] for row in schedule) + extra_s
+  cfg.episode_length_s = total + 5.0  # nothing times out inside the test
+  cfg.commands = {
+    "twist": held_cfg(
+      entity_name="robot",
+      resampling_time_range=(1.0e9, 1.0e9),
+      heading_command=False,
+      rel_standing_envs=0.0,
+      rel_heading_envs=0.0,
+      rel_forward_envs=0.0,
+      debug_vis=False,
+      ranges=uniform_cfg.Ranges(
+        lin_vel_x=(-3.0, 3.0), lin_vel_y=(-3.0, 3.0), ang_vel_z=(-3.0, 3.0), heading=None
+      ),
+    )
+  }
+  # A fallen robot stays fallen: the evaluator does the counting, not an auto-reset.
+  cfg.terminations = {k: v for k, v in cfg.terminations.items() if k == "time_out"}
+  cfg.rewards = {}
+  cfg.curriculum = {}
+  cfg.events.pop("push_robot", None)
+  return ManagerBasedRlEnv(cfg=cfg, device=device), total
+
+
+@dataclass
+class Thrash:
+  """Batched copy of robot_safety.thrash.ThrashDetector at the 50 Hz feedback rate."""
+
+  fast: torch.Tensor
+  slow: torch.Tensor
+  energy: torch.Tensor
+  evidence: torch.Tensor
+  weights: torch.Tensor
+  started: bool = False
+
+  @staticmethod
+  def create(n: int, device: str) -> "Thrash":
+    z = torch.zeros(n, spec.NUM_JOINTS, device=device)
+    w = torch.tensor(THRASH_WEIGHTS, device=device)
+    return Thrash(z.clone(), z.clone(), z.clone(), torch.zeros(n, device=device), w)
+
+  def update(self, dq: torch.Tensor, dt: float) -> torch.Tensor:
+    if not self.started:
+      self.fast.copy_(dq)
+      self.slow.copy_(dq)
+      self.started = True
+      return torch.zeros_like(self.evidence)
+    fa = -math.expm1(-2 * math.pi * THRASH_FAST_HZ * dt)
+    sa = -math.expm1(-2 * math.pi * THRASH_SLOW_HZ * dt)
+    ea = -math.expm1(-dt / THRASH_AVG_S)
+    self.fast += fa * (dq - self.fast)
+    self.slow += sa * (self.fast - self.slow)
+    self.energy += ea * ((self.fast - self.slow) ** 2 - self.energy)
+    score = torch.sqrt((self.energy * self.weights).sum(dim=1) / self.weights.sum())
+    self.evidence = torch.where(
+      score >= THRASH_LIMIT, (self.evidence + dt).clamp(max=THRASH_PERSIST_S), torch.zeros_like(score)
+    )
+    return score
+
+
+@torch.no_grad()
+def run(checkpoint: Path, level: str = "stress", num_envs: int = 2048, seed: int = 9001,
+        device: str = "cuda:0", pushes: bool = False, push_speed: float = 0.5,
+        schedule_name: str = "run1", tail_s: float = 5.0) -> dict:
+  t_start = time.time()
+  schedule = controller_schedule(schedule_name)
+  env, total_s = make_eval_env(level, num_envs, seed, device, tail_s, schedule)
+  policy = policy_io.load(checkpoint).to_torch(device)
+  robot = env.scene["robot"]
+  term = env.command_manager.get_term("twist")
+  dt = env.step_dt
+  n_steps = int(round(total_s / dt))
+  N = num_envs
+
+  env.seed(seed)
+  obs, _ = env.reset()
+
+  # Segment bookkeeping.
+  bounds, t0 = [], 0.0
+  for seconds, vx, vy, wz in schedule:
+    bounds.append((t0, t0 + seconds, (vx, vy, wz)))
+    t0 += seconds
+  bounds.append((t0, t0 + tail_s, (0.0, 0.0, 0.0)))
+  seg_err = torch.zeros(len(bounds), 2, N, device=device)  # lin, yaw sums
+  seg_cnt = torch.zeros(len(bounds), N, device=device)
+
+  command = torch.zeros(3, device=device)
+  accel = torch.tensor(CMD_ACCEL, device=device)
+  alive = torch.ones(N, dtype=torch.bool, device=device)
+  fell = torch.zeros(N, dtype=torch.bool, device=device)
+  thrash_stop = torch.zeros(N, dtype=torch.bool, device=device)
+  spin_stop = torch.zeros(N, dtype=torch.bool, device=device)
+  fail_time = torch.full((N,), float("nan"), device=device)
+  thrash = Thrash.create(N, device)
+
+  limit_torque = torch.tensor(spec.HOST_MAX_TORQUE, device=device)
+  limit_speed = torch.tensor(spec.HOST_MAX_VELOCITY, device=device)
+  limits = torch.tensor(spec.HOST_POSITION_LIMITS, device=device)
+  max_torque = torch.zeros(N, spec.NUM_JOINTS, device=device)
+  max_speed = torch.zeros(N, spec.NUM_JOINTS, device=device)
+  q_lo = torch.full((N, spec.NUM_JOINTS), float("inf"), device=device)
+  q_hi = torch.full((N, spec.NUM_JOINTS), float("-inf"), device=device)
+  max_thrash = torch.zeros(N, device=device)
+  max_tilt = torch.zeros(N, device=device)
+  max_spin = torch.zeros(N, device=device)
+  max_action_step = torch.zeros(N, device=device)
+  prev_action = torch.zeros(N, spec.NUM_JOINTS, device=device)
+
+  push_steps = {}
+  if pushes:
+    # One kick in each moving segment, direction spread evenly over the batch.
+    for a, b, cmd in bounds:
+      if any(abs(c) > 0 for c in cmd):
+        push_steps[int(round((a + 0.5 * (b - a)) / dt))] = True
+    push_dir = torch.arange(N, device=device) * (2 * math.pi / 16)
+
+  for k in range(n_steps):
+    t = k * dt
+    target = torch.zeros(3, device=device)
+    for a, b, cmd in bounds:
+      if a <= t < b:
+        target = torch.tensor(cmd, device=device)
+    command += torch.clamp(target - command, -accel * dt, accel * dt)
+    term.vel_command_b[:] = command
+    term.vel_command_w[:] = command
+
+    if k in push_steps:
+      vel = robot.data.root_link_vel_w.clone()
+      ang = robot.data.heading_w + push_dir
+      vel[:, 0] += push_speed * torch.cos(ang)
+      vel[:, 1] += push_speed * torch.sin(ang)
+      robot.write_root_link_velocity_to_sim(vel)
+
+    action = policy(obs["actor"])
+    obs, _, _, _, _ = env.step(action)
+
+    g = robot.data.projected_gravity_b
+    tilt = torch.acos(torch.clamp(-g[:, 2], -1.0, 1.0))
+    z = robot.data.root_link_pos_w[:, 2] - env.scene.env_origins[:, 2]
+    dq = robot.data.joint_vel
+    q = robot.data.joint_pos
+    gyro = robot.data.root_link_ang_vel_b
+    score = thrash.update(dq, dt)
+    spin = gyro.abs().amax(dim=1)
+
+    new_fall = alive & ((tilt > FALL_TILT_RAD) | (z < FALL_HEIGHT_M))
+    new_thrash = alive & (thrash.evidence >= THRASH_PERSIST_S)
+    new_spin = alive & (spin > BASE_ANGULAR_SPEED_LIMIT)
+    fell |= new_fall
+    thrash_stop |= new_thrash & ~new_fall
+    spin_stop |= new_spin & ~new_fall
+    newly = new_fall | new_thrash | new_spin
+    fail_time = torch.where(newly, torch.full_like(fail_time, t), fail_time)
+    alive &= ~newly
+
+    m = alive.float()
+    live = alive.unsqueeze(1)
+    max_torque = torch.where(live, torch.maximum(max_torque, robot.data.qfrc_actuator.abs()), max_torque)
+    max_speed = torch.where(live, torch.maximum(max_speed, dq.abs()), max_speed)
+    q_lo = torch.where(live, torch.minimum(q_lo, q), q_lo)
+    q_hi = torch.where(live, torch.maximum(q_hi, q), q_hi)
+    max_thrash = torch.where(alive, torch.maximum(max_thrash, score), max_thrash)
+    max_tilt = torch.where(alive, torch.maximum(max_tilt, tilt), max_tilt)
+    max_spin = torch.where(alive, torch.maximum(max_spin, spin), max_spin)
+    step_change = (action - prev_action).abs().amax(dim=1) if k > 0 else torch.zeros(N, device=device)
+    max_action_step = torch.where(alive, torch.maximum(max_action_step, step_change), max_action_step)
+    prev_action = action
+
+    v = robot.data.root_link_lin_vel_b
+    for i, (a, b, cmd) in enumerate(bounds):
+      if a + 1.5 <= t < b:  # skip the command slew and the gait settling
+        c = torch.tensor(cmd, device=device)
+        seg_err[i, 0] += torch.linalg.norm(c[:2] - v[:, :2], dim=1) * m
+        seg_err[i, 1] += (c[2] - gyro[:, 2]).abs() * m
+        seg_cnt[i] += m
+
+  def pct(x: torch.Tensor, q_: float) -> float:
+    return float(torch.quantile(x.float(), q_).item())
+
+  survivors = alive
+  torque_frac = (max_torque / limit_torque)[survivors]
+  speed_frac = (max_speed / limit_speed)[survivors]
+  margin = torch.minimum(q_lo - limits[:, 0], limits[:, 1] - q_hi)[survivors]
+  names = [n.replace("_joint", "") for n in spec.JOINT_NAMES]
+
+  def worst_joint(per_joint: torch.Tensor, largest: bool) -> tuple[str, float]:
+    agg = per_joint.amax(dim=0) if largest else per_joint.amin(dim=0)
+    i = int(agg.argmax() if largest else agg.argmin())
+    return names[i], float(agg[i])
+
+  segments = []
+  for i, (a, b, cmd) in enumerate(bounds):
+    c = seg_cnt[i].clamp(min=1.0)
+    has = seg_cnt[i] > 0
+    if not bool(has.any()):
+      continue
+    lin, yaw = (seg_err[i, 0] / c)[has], (seg_err[i, 1] / c)[has]
+    segments.append({
+      "t": [a, b], "command": list(cmd),
+      "lin_err_mean": float(lin.mean()), "lin_err_p95": pct(lin, 0.95),
+      "yaw_err_mean": float(yaw.mean()), "yaw_err_p95": pct(yaw, 0.95),
+    })
+
+  n_fail = int((~alive).sum())
+  tj, tv = worst_joint(torque_frac, True)
+  sj, sv = worst_joint(speed_frac, True)
+  mj, mv = worst_joint(margin, False)
+  result = {
+    "checkpoint": str(checkpoint),
+    "level": level,
+    "schedule": schedule_name,
+    "pushes": bool(pushes),
+    "push_speed_mps": push_speed if pushes else None,
+    "envs": N,
+    "seed": seed,
+    "seconds": total_s,
+    "failures": n_fail,
+    "falls": int(fell.sum()),
+    "thrash_stops": int(thrash_stop.sum()),
+    "base_spin_stops": int(spin_stop.sum()),
+    "failure_rate": n_fail / N,
+    "failure_times_s": sorted(round(float(x), 2) for x in fail_time[~alive].tolist())[:50],
+    "segments": segments,
+    "margins": {
+      "torque_peak_fraction_of_limit": {"worst": tv, "joint": tj, "p50": pct(torque_frac.amax(dim=1), 0.5),
+                                         "p99": pct(torque_frac.amax(dim=1), 0.99)},
+      "joint_speed_peak_fraction_of_rating": {"worst": sv, "joint": sj,
+                                               "p99": pct(speed_frac.amax(dim=1), 0.99)},
+      "joint_limit_margin_rad": {"worst": mv, "joint": mj, "p01": pct(margin.amin(dim=1), 0.01)},
+      "thrash_weighted_rms": {"worst": float(max_thrash[survivors].max()), "p50": pct(max_thrash[survivors], 0.5),
+                              "p99": pct(max_thrash[survivors], 0.99), "limit": THRASH_LIMIT},
+      "tilt_rad": {"worst": float(max_tilt[survivors].max()), "p99": pct(max_tilt[survivors], 0.99),
+                   "fall_limit": FALL_TILT_RAD},
+      "base_angular_speed_rad_s": {"worst": float(max_spin[survivors].max()), "limit": BASE_ANGULAR_SPEED_LIMIT},
+      "action_step_max": {"worst": float(max_action_step[survivors].max()),
+                          "p99": pct(max_action_step[survivors], 0.99)},
+      "per_joint_torque_fraction_worst": {
+        n: round(float(x), 3) for n, x in zip(names, torque_frac.amax(dim=0).tolist(), strict=True)},
+    },
+    "eval_s": time.time() - t_start,
+  }
+  env.close()
+  return result
+
+
+def main() -> None:
+  ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+  ap.add_argument("--checkpoint", type=Path, required=True)
+  ap.add_argument("--out", type=Path, default=None)
+  ap.add_argument("--level", default="stress", choices=("train", "stress", "nominal"))
+  ap.add_argument("--envs", type=int, default=2048)
+  ap.add_argument("--seed", type=int, default=9001)
+  ap.add_argument("--device", default="cuda:0")
+  ap.add_argument("--pushes", action="store_true")
+  ap.add_argument("--push-speed", type=float, default=0.5)
+  ap.add_argument("--schedule", default="run1")
+  args = ap.parse_args()
+  res = run(args.checkpoint, args.level, args.envs, args.seed, args.device, args.pushes,
+            args.push_speed, args.schedule)
+  brief = {k: res[k] for k in ("level", "pushes", "envs", "failures", "falls", "thrash_stops",
+                                "base_spin_stops", "eval_s")}
+  brief["segments"] = [(s["command"], round(s["lin_err_mean"], 3), round(s["yaw_err_mean"], 3))
+                       for s in res["segments"]]
+  brief["margins"] = {k: (round(v["worst"], 3), v.get("joint")) for k, v in res["margins"].items()
+                      if isinstance(v, dict) and "worst" in v}
+  print(json.dumps(brief, indent=1))
+  if args.out:
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(res, indent=1) + "\n")
+
+
+if __name__ == "__main__":
+  main()
