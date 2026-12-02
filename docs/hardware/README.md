@@ -51,7 +51,7 @@ Why that policy cannot go on a robot as it is:
 | `src/rl_d2/hw/bundle.py`, `export.py` | Checkpoint → `policy.npz` + `policy.json` (NumPy only) |
 | `deploy/arena/controller/` | The controller that runs on the robot: ROS-free core plus the ROS 2 Foxy node |
 | `deploy/arena/Dockerfile`, `build.sh`, `entrypoint.sh`, `selftest.py` | The linux/arm64 image, with a build-time self-test |
-| `deploy/arena/fetch_kit.sh`, `run_sim.sh` | Fetch Arena's builder kit by URL and hash; run its simulator unmodified |
+| `deploy/arena/fetch_kit.sh`, `run_sim.sh` | Fetch Arena's builder kit by URL and hash; run its simulator unmodified (locally, and in CI on arm64 Linux) |
 | `deploy/arena/harness/kit_harness.py`, `run_matrix.sh` | The kit's plant, checker and motor gate in-process, for seeded testing and margins; the fixed matrix of cases run for every submission |
 | `deploy/arena/tools/render_trace.py`, `tools/summarize_run.py`, `package.sh` | Trace → MP4; every number of a run from its artifacts; assemble the upload ZIP |
 | `deploy/arena/bundle/` | The policy that is in the submitted image |
@@ -59,13 +59,18 @@ Why that policy cannot go on a robot as it is:
 | `runs/hw-01/` | Everything about hardware run 1: image identity, simulator outputs, video, evaluations, write-up |
 | `docs/hardware/` | This page, decisions, risks, runbook |
 
-**v1 files touched** (three, all additive; the v1 recipes behave exactly as before):
+**v1 files touched** (six, all additive; the v1 recipes behave exactly as before):
 
 | file | change |
 |---|---|
 | `src/rl_d2/train/recipes.py` | `get_recipe` imports `rl_d2.hw.recipes` when asked for an `hw_` recipe (3 lines) |
 | `src/rl_d2/systems/symmetry.py` | one mirror rule for the gait-clock observation (3 lines) |
-| `.gitignore` | `runs/hw-01/` is tracked; the kit, its venv and image archives are ignored |
+| `.gitignore` | `runs/hw-01/` is tracked; the kit, its venv, image archives and simulator traces are ignored |
+| `.github/workflows/ci.yml` | the test job sets `MUJOCO_GL=disable`, so the hardware parity tests run on a headless runner (4 lines) |
+| `README.md`, `ATTRIBUTION.md` | a pointer to this page; credits for the hardware track's sources |
+
+New beside them: `.github/workflows/arena-sim.yml`, which runs Arena's own
+simulator against the image on a native arm64 Linux runner.
 
 ## How the pieces fit
 
@@ -86,7 +91,7 @@ about the robot.
 |---|---|---|---|
 | `hw_v1` seed 0 | first hardware-matched recipe | Walks in Arena's plant. Rare stops under stress traced to foot friction near 2.0, the kit's own value (H15). | commit `dc76c3c`, `runs/hw-01/training/hw_v1_s0/` |
 | `hw_v2` seed 0 | foot friction 0.25–2.6 in training | Friction corner fixed, but 4 of 48 perturbed takeovers from the host failed: the policy's default pose was far from the host's handoff stance (H16). | commit `31238b0`, `runs/hw-01/training/hw_v2_s0/` |
-| `hw_v3` seed 0 | default pose = the host's stance; controller owns the arms for 4 s after handoff (H17) | **Submitted.** Final checkpoint of a 30-minute run. | `runs/hw-01/` |
+| `hw_v3` seed 0 | default pose = the host's stance; then, in the controller only: it owns the arms for 4 s after handoff (H17) and holds heading (H19) | **Submitted.** Final checkpoint of a 30-minute run (H18). | `runs/hw-01/` |
 
 ## Status
 
