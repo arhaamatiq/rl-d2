@@ -49,14 +49,18 @@ cp "$repo"/tests/test_hw_*.py "$top/source/tests/"
 git -C "$repo" rev-parse HEAD > "$top/source/COMMIT"
 # Evidence: reports, guards, controller logs, image identity. Traces stay in the repo
 # (they embed the kit's compiled model and are large); the MP4 is rendered from them.
-cp "$run/image.json" "$top/evidence/"
-for f in selftest.json stress_eval.json stress_eval_pushes.json harness_seeds.json training.json; do
-  [[ -f "$run/$f" ]] && cp "$run/$f" "$top/evidence/"
+for f in "$run"/image.json "$run"/selftest.json "$run"/summary.md "$run"/summary.json \
+         "$run"/stress_eval*.json "$run"/harness_*.json; do
+  [[ -f "$f" ]] && cp "$f" "$top/evidence/"
 done
-if [[ -d "$run/sim" ]]; then
-  (cd "$run/sim" && find . \( -name 'report.json' -o -name 'builder-check.json' -o -name 'summary.json' \
-     -o -name 'policy.log' -o -name 'commands.txt' \) -print0 | rsync -a --from0 --files-from=- . "$top/evidence/sim/")
-fi
+# Official simulator outputs: the submitted archive on the build machine (sim, sim-cf)
+# and the CI rebuild on native arm64 Linux (ci/).
+for d in sim sim-cf ci; do
+  [[ -d "$run/$d" ]] || continue
+  (cd "$run/$d" && find . \( -name 'report.json' -o -name 'builder-check.json' -o -name 'summary.json' \
+     -o -name 'policy.log' -o -name 'commands.txt' -o -name 'image.json' -o -name 'selftest.json' \) -print0 \
+     | rsync -a --from0 --files-from=- . "$top/evidence/$d/")
+done
 zip_path="$run/rld2-g1-$name.zip"
 rm -f "$zip_path"
 (cd "$stage" && zip -q -r "$zip_path" "rld2-g1-$name")

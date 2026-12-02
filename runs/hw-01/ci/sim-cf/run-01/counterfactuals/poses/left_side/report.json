@@ -1,0 +1,79 @@
+{
+  "startup_balance_required": true,
+  "startup_phase": "waiting",
+  "startup_stable": false,
+  "handoff_ready": false,
+  "policy_handoff_at_secs": null,
+  "control_ready": false,
+  "version": 1,
+  "status": "no_command",
+  "reason": null,
+  "detail": null,
+  "stop_time_seconds": null,
+  "stop": null,
+  "warnings": {},
+  "response_error_rad": {
+    "last": null,
+    "max_abs": 0.0
+  },
+  "commands": 0,
+  "steps": 0,
+  "seconds": 0.0,
+  "lowstate": false,
+  "hardware_authorization": false,
+  "session_id": "sim-bf8c5667467a",
+  "pose": "left_side",
+  "scene": null,
+  "safety_checks": true,
+  "control_path": "submission",
+  "checks": {
+    "command_protocol": true,
+    "command_limits": true,
+    "profile_gains": true,
+    "response_error": false,
+    "response_error_diagnostic": true,
+    "motor_temperature": false,
+    "battery": false,
+    "observation_freshness": true,
+    "action_timeout": true,
+    "robot_state_timeout": true,
+    "loop_timeout": true,
+    "joint_speed": true,
+    "base_angular_speed": true,
+    "fall": false,
+    "finite_simulation": true,
+    "thrash_monitoring": true,
+    "thrash_enforcement": true
+  },
+  "fall_check": false,
+  "trace": "/output/trace.npz",
+  "motion": {
+    "start_position": [
+      0.0,
+      0.0,
+      0.27951724889680357
+    ],
+    "final_position": [
+      0.0,
+      0.0,
+      0.27951724889680357
+    ],
+    "max_forward_position": 0.0,
+    "minimum_pelvis_height": 0.27951724889680357,
+    "fell": false,
+    "upright_at_end": false
+  },
+  "thrash": {
+    "mode": "enforce",
+    "event": null,
+    "metrics": {},
+    "sample_time_secs": null,
+    "thresholds": {
+      "weighted_rms_limit": 1.5,
+      "persistence_secs": 0.5
+    },
+    "control_path": "submission"
+  },
+  "execution": "docker_ros",
+  "policy": null
+}

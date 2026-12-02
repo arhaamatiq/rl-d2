@@ -94,26 +94,58 @@ def main() -> None:
   # ---- stress evaluation of the submitted checkpoint --------------------------------
   stress = [(p.stem, load(p)) for p in sorted(run.glob("stress_eval*.json"))]
   if stress:
-    out["stress"] = {name: {k: d[k] for k in ("envs", "seed", "failures", "falls", "thrash_stops", "base_spin_stops", "pushes")}
-                     for name, d in stress}
-    lines += ["### Submitted checkpoint under stress randomization (mjlab, GPU)", "",
-              "| evaluation | robots | falls | thrash stops | base-rotation stops | walk error m/s | turn error rad/s | stand error m/s |",
-              "|---|---|---|---|---|---|---|---|"]
-    lines += [stress_row(name.replace("stress_eval", "stress").replace("_", " "), d) for name, d in stress]
-    plain = [d for _, d in stress if not d["pushes"]]
-    if plain:
-      n = sum(d["envs"] for d in plain)
-      f = sum(d["failures"] for d in plain)
-      falls = sum(d["falls"] for d in plain)
-      out["stress_pooled"] = {"robots": n, "failures": f, "falls": falls}
-      lines += ["", f"Pooled without pushes: {falls} falls and {f - falls} motion stops in {n} robots "
-                    f"({100 * f / n:.3f}%).", ""]
-      m = plain[0]["margins"]
-      lines += ["Margins over the surviving robots of the first evaluation (worst robot, and typical):", "",
+    groups: dict = {}
+    for _, d in stress:
+      key = (bool(d.get("heading_hold")), d["level"], bool(d["pushes"]))
+      groups.setdefault(key, []).append(d)
+    order = sorted(groups, key=lambda k: (not k[0], k[2], k[1] != "stress"))
+    out["stress"] = []
+    lines += ["### Submitted checkpoint in mjlab (GPU), run-1 schedule", "",
+              "`stress` is wider than training in every quantity except foot friction; `train` is the "
+              "training randomization without its pushes. \"As deployed\" adds the controller's heading hold "
+              "to the command, as the image does; \"plain schedule\" is how the hardware bar was frozen.", "",
+              "| schedule | randomization | pushes | robots | falls | thrash stops | base-rotation stops | failure rate | "
+              "walk error m/s | turn error rad/s | stand error m/s | seeds |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for key in order:
+      ds = groups[key]
+      n = sum(d["envs"] for d in ds)
+      falls, thrash, spin = (sum(d[k] for d in ds) for k in ("falls", "thrash_stops", "base_spin_stops"))
+      walk = max(max(s_["lin_err_mean"] for s_ in d["segments"] if abs(s_["command"][0]) > 0) for d in ds)
+      turn = max(max(s_["yaw_err_mean"] for s_ in d["segments"] if abs(s_["command"][2]) > 0) for d in ds)
+      stand = max(max(s_["lin_err_mean"] for s_ in d["segments"] if not any(s_["command"])) for d in ds)
+      seeds = sorted(d["seed"] for d in ds)
+      row = {"heading_hold": key[0], "level": key[1], "pushes": key[2], "robots": n, "falls": falls,
+             "thrash_stops": thrash, "base_spin_stops": spin, "seeds": seeds,
+             "walk_err": walk, "turn_err": turn, "stand_err": stand}
+      out["stress"].append(row)
+      seed_text = f"{seeds[0]}–{seeds[-1]}" if len(seeds) > 1 else str(seeds[0])
+      lines.append(
+        f"| {'as deployed' if key[0] else 'plain schedule'} | {key[1]} | {'0.5 m/s kicks' if key[2] else 'none'} | {n} | "
+        f"{falls} | {thrash} | {spin} | {100 * (falls + thrash + spin) / n:.3f}% | {fmt(walk)} | {fmt(turn)} | "
+        f"{fmt(stand)} | {seed_text} |")
+    lines.append("")
+    deployed = [d for d in groups.get((True, "stress", False), []) if d.get("end_pose")]
+    if deployed:
+      lines += ["Where the surviving robots are at the end of the schedule, as deployed (5th to 95th percentile "
+                "over each batch; ahead and left of the start, heading relative to the start):", "",
+                "| randomization | ahead m | left m | heading rad |", "|---|---|---|---|"]
+      for level in ("train", "stress"):
+        ds = [d for d in groups.get((True, level, False), []) if d.get("end_pose")]
+        if ds:
+          e = ds[0]["end_pose"]
+          lines.append(f"| {level} | {e['ahead_m']['p05']:.2f} to {e['ahead_m']['p95']:.2f} | "
+                       f"{e['left_m']['p05']:+.2f} to {e['left_m']['p95']:+.2f} | "
+                       f"{e['heading_rad']['p05']:+.2f} to {e['heading_rad']['p95']:+.2f} |")
+      lines.append("")
+    margin_src = groups.get((True, "stress", False)) or groups.get((False, "stress", False))
+    if margin_src:
+      m = sorted(margin_src, key=lambda d: d["seed"])[0]["margins"]
+      lines += ["Margins over the surviving robots of the first stress batch (worst robot, and typical):", "",
                 "| quantity | worst | typical | limit |", "|---|---|---|---|",
                 f"| peak joint torque, fraction of profile rating | {fmt(m['torque_peak_fraction_of_limit']['worst'], 2)} "
                 f"({m['torque_peak_fraction_of_limit']['joint']}) | {fmt(m['torque_peak_fraction_of_limit']['p50'], 2)} median | "
-                "0.90 is the host's clip, 1.0 the rating |",
+                "training caps torque at 0.90 of the rating, the host's clip |",
                 f"| distance to a joint limit | {fmt(m['joint_limit_margin_rad']['worst'])} rad "
                 f"({m['joint_limit_margin_rad']['joint']}) | {fmt(m['joint_limit_margin_rad']['p01'])} rad, 1st percentile | 0 |",
                 f"| peak joint speed, fraction of rating | {fmt(m['joint_speed_peak_fraction_of_rating']['worst'], 2)} "
@@ -135,6 +167,7 @@ def main() -> None:
               "handoff tilt rad | handoff speed m/s | handoff drift m | runs with warnings |",
               "|---|---|---|---|---|---|---|---|---|---|"]
     out["harness"] = {}
+    ankle: dict = {}
     for name, res in harness.items():
       ok = [r for r in res if r["margins"]]
       passed = sum(r["passed"] for r in res)
@@ -146,12 +179,55 @@ def main() -> None:
       h_drift = max((r["margins"].get("handoff_drift_m", 0.0) for r in ok), default=None)
       warn = sum(1 for r in res if r["warnings"])
       statuses = sorted({r["status"] for r in res})
+      jl = min((r["margins"]["joint_limit_margin_rad"] for r in ok), default=None)
+      # Substeps (2 ms each) in which the ankle-pitch PD demand was above its rating, per run.
+      over = sorted(sum((w.get("count") or 0) for j, ws in r["warnings"].items() if "ankle_pitch" in j
+                        for w in ws if w["reason"] == "joint_torque_limit") for r in res)
+      peak = max((w["value"] for r in res for j, ws in r["warnings"].items() if "ankle_pitch" in j
+                  for w in ws if w["reason"] == "joint_torque_limit"), default=None)
       out["harness"][name] = {"runs": len(res), "passed": passed, "torque": torque, "thrash": thrash,
                               "tilt": tilt, "handoff_tilt": h_tilt, "handoff_speed": h_speed,
-                              "handoff_drift": h_drift, "runs_with_warnings": warn, "statuses": statuses}
+                              "handoff_drift": h_drift, "runs_with_warnings": warn, "statuses": statuses,
+                              "joint_limit_margin_min": jl, "ankle_demand_over_rating_ms_median": 2 * over[len(over) // 2],
+                              "ankle_demand_over_rating_ms_max": 2 * over[-1], "ankle_demand_peak_nm": peak}
+      ankle[name] = (2 * over[len(over) // 2], 2 * over[-1], peak, jl)
       lines.append(f"| {name.replace('harness_', '').replace('_', ' ')} | {len(res)} | {passed} | {fmt(torque, 2)} | "
                    f"{fmt(thrash, 2)} | {fmt(tilt, 2)} | {fmt(h_tilt, 2)} | {fmt(h_speed, 2)} | {fmt(h_drift, 2)} | {warn} |")
     lines.append("")
+    lines += ["The warnings are the plant noting, per 2 ms substep, an ankle-pitch PD demand above the 35 N m "
+              "rating between two commands (the host clips each command to 0.9 of the rating when it arrives), "
+              "and in the pushed runs a knee above its speed rating. Time above the rating per 60 s run, and "
+              "the smallest distance to a joint limit:", "",
+              "| case | ankle demand above rating: median run | worst run | peak demand | smallest joint-limit margin |",
+              "|---|---|---|---|---|"]
+    for name, (med, worst, peak, jl) in ankle.items():
+      lines.append(f"| {name.replace('harness_', '').replace('_', ' ')} | {med} ms | {worst} ms | "
+                   f"{fmt(peak, 1)} N m | {fmt(jl)} rad |")
+    lines.append("")
+    quiet = harness.get("harness_no_pushes")
+    if quiet and all(r.get("tracking") for r in quiet):
+      labels = ["stand 10 s", "walk 0.3 m/s, 5 s", "walk 0.5 m/s, 4 s", "stand 3 s", "turn left 0.4 rad/s, 6 s",
+                "stand 3 s", "turn right 0.4 rad/s, 6 s"]
+
+      def q(values, p):
+        values = sorted(values)
+        return values[min(len(values) - 1, int(p * len(values)))]
+
+      lines += [f"Where the robot is at the end of each schedule segment, {len(quiet)} sessions with sensor and "
+                "plant offsets and nobody pushing (5th to 95th percentile, and the extremes):", "",
+                "| end of | ahead m | left m | left m, extremes | heading rad |", "|---|---|---|---|---|"]
+      path = []
+      for i, label in enumerate(labels):
+        poses = [r["tracking"][i]["end_pose"] for r in quiet if len(r["tracking"]) > i and "end_pose" in r["tracking"][i]]
+        if not poses:
+          continue
+        xs, ys, yaw = ([pose[k] for pose in poses] for k in range(3))
+        path.append({"segment": label, "ahead": [q(xs, .05), q(xs, .95), max(xs)], "left": [q(ys, .05), q(ys, .95)],
+                     "left_extremes": [min(ys), max(ys)], "heading": [q(yaw, .05), q(yaw, .95)]})
+        lines.append(f"| {label} | {q(xs, .05):.2f} to {q(xs, .95):.2f} (max {max(xs):.2f}) | {q(ys, .05):+.2f} to {q(ys, .95):+.2f} | "
+                     f"{min(ys):+.2f} / {max(ys):+.2f} | {q(yaw, .05):+.2f} to {q(yaw, .95):+.2f} |")
+      out["path_no_pushes"] = path
+      lines.append("")
     nominal = harness.get("harness_nominal")
     if nominal and nominal[0].get("tracking"):
       r = nominal[0]
@@ -167,49 +243,57 @@ def main() -> None:
       lines += ["", f"End of the 60 s run: {p[0]:.2f} m ahead of the start, {p[1]:+.2f} m to the side.", ""]
 
   # ---- official simulator ---------------------------------------------------------------
-  official = []
-  for check in sorted(run.glob("sim*/run-*/standing/builder-check.json")):
-    rep = load(check.parent / "report.json") or {}
-    official.append({
-      "run": f"{check.parents[2].name}/{check.parents[1].name}", "builder_check": load(check)["status"],
-      "status": rep.get("status"), "reason": rep.get("reason"), "seconds": rep.get("seconds"),
-      "handoff": rep.get("policy_handoff_at_secs"), "commands": rep.get("commands"),
-      "warnings": len(rep.get("warnings") or {}),
-      "final_position": (rep.get("motion") or {}).get("final_position"),
-      "thrash_event": bool((rep.get("thrash") or {}).get("event")),
-    })
-  if official:
-    out["official_standing"] = official
-    passed = sum(o["builder_check"] == "simulation_checks_complete" for o in official)
-    lines += ["### The kit's own simulator: `bash sim.sh --seconds 60`", "",
-              f"{passed} of {len(official)} runs reported `simulation_checks_complete`.", "",
-              "| run | builder-check | status | reason | simulated s | handoff s | commands | warnings |",
-              "|---|---|---|---|---|---|---|---|"]
-    for o in official:
-      lines.append(f"| {o['run']} | {o['builder_check']} | {o['status']} | {o['reason'] or ''} | "
-                   f"{fmt(o['seconds'], 1)} | {fmt(o['handoff'], 1)} | {o['commands']} | {o['warnings']} |")
-    lines.append("")
-  counter = []
-  for check in sorted(run.glob("sim*/run-*/counterfactuals/builder-check.json")):
-    poses = []
-    for pose in ("standing", "seated", "supine", "prone", "left_side", "right_side"):
-      rep = load(check.parent / "poses" / pose / "report.json") or {}
-      poses.append({"pose": pose, "status": rep.get("status"), "reason": rep.get("reason"),
-                    "commands": rep.get("commands"), "seconds": rep.get("seconds"),
-                    "handoff": rep.get("policy_handoff_at_secs"), "warnings": len(rep.get("warnings") or {})})
-    counter.append({"run": f"{check.parents[2].name}/{check.parents[1].name}",
-                    "builder_check": load(check)["status"], "poses": poses})
-  if counter:
-    out["official_counterfactuals"] = counter
-    lines += ["### The kit's own simulator: `bash sim.sh --seconds 60 --counterfactuals`", ""]
-    for c in counter:
-      lines += [f"`{c['run']}`: builder-check `{c['builder_check']}`.", "",
-                "| start pose | status | reason | commands sent | simulated s | handoff s | warnings |",
-                "|---|---|---|---|---|---|---|"]
-      for p in c["poses"]:
-        lines.append(f"| {p['pose'].replace('_', ' ')} | {p['status']} | {p['reason'] or ''} | {p['commands']} | "
-                     f"{fmt(p['seconds'], 1)} | {fmt(p['handoff'], 1)} | {p['warnings']} |")
+  # The run directory itself holds the runs of the submitted archive on the build machine;
+  # ci/ holds the outputs of the arm64 Linux CI job (a rebuild of the same commit).
+  venues = [("", run, "the submitted archive, on the machine that built it"),
+            ("ci/", run / "ci", "a rebuild of the same commit, on the arm64 Linux CI runner")]
+  for prefix, base, label in venues:
+    official = []
+    for check in sorted(base.glob("sim*/run-*/standing/builder-check.json")):
+      rep = load(check.parent / "report.json") or {}
+      official.append({
+        "run": f"{prefix}{check.parents[2].name}/{check.parents[1].name}", "builder_check": load(check)["status"],
+        "status": rep.get("status"), "reason": rep.get("reason"), "seconds": rep.get("seconds"),
+        "handoff": rep.get("policy_handoff_at_secs"), "commands": rep.get("commands"),
+        "warnings": len(rep.get("warnings") or {}),
+        "final_position": (rep.get("motion") or {}).get("final_position"),
+        "thrash_event": bool((rep.get("thrash") or {}).get("event")),
+      })
+    if official:
+      out.setdefault("official_standing", {})[prefix or "local/"] = official
+      passed = sum(o["builder_check"] == "simulation_checks_complete" for o in official)
+      other = load(base / "image.json") or {}
+      lines += [f"### The kit's own simulator, `bash sim.sh --seconds 60`: {label}", "",
+                f"{passed} of {len(official)} runs reported `simulation_checks_complete`. "
+                f"Image `{other.get('image_id', '?')}`, commit `{str(other.get('repository_commit', '?'))[:12]}`, "
+                f"policy `{str(other.get('policy_sha256', '?'))[:12]}`.", "",
+                "| run | builder-check | status | reason | simulated s | handoff s | commands | joints with warnings |",
+                "|---|---|---|---|---|---|---|---|"]
+      for o in official:
+        lines.append(f"| {o['run']} | {o['builder_check']} | {o['status']} | {o['reason'] or ''} | "
+                     f"{fmt(o['seconds'], 1)} | {fmt(o['handoff'], 1)} | {o['commands']} | {o['warnings']} |")
       lines.append("")
+    counter = []
+    for check in sorted(base.glob("sim*/run-*/counterfactuals/builder-check.json")):
+      poses = []
+      for pose in ("standing", "seated", "supine", "prone", "left_side", "right_side"):
+        rep = load(check.parent / "poses" / pose / "report.json") or {}
+        poses.append({"pose": pose, "status": rep.get("status"), "reason": rep.get("reason"),
+                      "commands": rep.get("commands"), "seconds": rep.get("seconds"),
+                      "handoff": rep.get("policy_handoff_at_secs"), "warnings": len(rep.get("warnings") or {})})
+      counter.append({"run": f"{prefix}{check.parents[2].name}/{check.parents[1].name}",
+                      "builder_check": load(check)["status"], "poses": poses})
+    if counter:
+      out.setdefault("official_counterfactuals", {})[prefix or "local/"] = counter
+      lines += [f"### The kit's own simulator, `bash sim.sh --seconds 60 --counterfactuals`: {label}", ""]
+      for c in counter:
+        lines += [f"`{c['run']}`: builder-check `{c['builder_check']}`.", "",
+                  "| start pose | status | reason | commands sent | simulated s | handoff s | joints with warnings |",
+                  "|---|---|---|---|---|---|---|"]
+        for p_ in c["poses"]:
+          lines.append(f"| {p_['pose'].replace('_', ' ')} | {p_['status']} | {p_['reason'] or ''} | {p_['commands']} | "
+                       f"{fmt(p_['seconds'], 1)} | {fmt(p_['handoff'], 1)} | {p_['warnings']} |")
+        lines.append("")
 
   (run / "summary.json").write_text(json.dumps(out, indent=1) + "\n")
   (run / "summary.md").write_text("\n".join(lines) + "\n")

@@ -295,11 +295,13 @@ On fresh seeds the picked checkpoints are no better than the final one: their
 clean scores were the selection, not the policy. So the submission is the final
 checkpoint, the one nobody chose, and its honest stress figure is 5 falls and
 1 motion stop in 16,384 robots (0.04%) at a randomization level wider than
-training in every quantity. In Arena's own plant the same policy passed all 480
-perturbed sessions (H12, source 2).
+training in every quantity. In Arena's own plant the same policy passed all 608
+perturbed sessions with the final controller (H12, source 2).
 
 The brief asked for zero falls under harder randomization. That is met in
-Arena's plant and missed by 0.04% in the mjlab stress judge. Three of the four
+Arena's plant and at the training randomization in mjlab (0 of 8,192), and
+missed by 0.04% at the wider stress level (0.02% as deployed, with the heading
+hold of H19: 2 falls and 1 stop in 16,384). Three of the four
 failed robots examined one by one (`runs/hw-01/training/diagnosis.md`) had foot
 friction of 1.8 or more, the top fifth of the stress range, so the weak corner
 of H15 is smaller than it was but not gone.

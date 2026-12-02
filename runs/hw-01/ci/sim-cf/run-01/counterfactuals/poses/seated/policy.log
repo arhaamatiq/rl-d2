@@ -1,0 +1,2 @@
+submission-1  | [rld2] controller up: policy 882e8cecf5b9 (runs/hw-01/training/hw_v3_s0/checkpoints/policy_0058.pt), schedule 'run1', 98-d observation, heading hold on
+submission-1  | [rld2] not arming: robot is not standing still (left_hip_pitch_joint at -1.45 rad)

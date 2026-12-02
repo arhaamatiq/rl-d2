@@ -16,6 +16,7 @@ on:
     paths:
       - "deploy/arena/**"
       - ".github/workflows/arena-sim.yml"
+      - "runs/hw-*/g1-runner.json"
   workflow_dispatch:
 
 jobs:
@@ -46,13 +47,73 @@ jobs:
         if: always()
         with:
           name: arena-sim-${{ github.sha }}
-          path: out/ci
+          path: |
+            out/ci
+            !out/ci/sim-cf/**/trace.npz
+            !out/ci/sim/run-0[2-9]/**/trace.npz
           retention-days: 90
       - name: Every standing run must report simulation_checks_complete
         run: |
           python3 - <<'EOF'
           import glob, json, sys
           checks = sorted(glob.glob("out/ci/sim/run-*/standing/builder-check.json"))
+          status = [json.load(open(c))["status"] for c in checks]
+          print(status)
+          sys.exit(0 if len(status) == 5 and all(s == "simulation_checks_complete" for s in status) else 1)
+          EOF
+
+  # Once submission.tar is hosted and runs/hw-NN/g1-runner.json names its URL and sha256
+  # (deploy/arena/package.sh writes it), this job downloads exactly those bytes, the
+  # ones Arena will fetch, and runs the same check on them. Until the URL answers, the
+  # job says so and passes; re-run it after uploading the archive.
+  hosted-archive:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the hosted archive named in the newest g1-runner.json
+        id: fetch
+        run: |
+          runner="$(ls -1 runs/hw-*/g1-runner.json 2>/dev/null | sort | tail -1 || true)"
+          if [[ -z "$runner" ]]; then echo "::notice::no runs/hw-*/g1-runner.json yet"; echo "found=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          url="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['image']['archive_url'])" "$runner")"
+          want="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['image']['sha256'])" "$runner")"
+          mkdir -p out/hosted
+          if ! curl -fsSL -A "rl-d2-ci" -o out/hosted/submission.tar "$url"; then
+            echo "::notice::$url does not answer yet: host submission.tar there, then re-run this job"
+            echo "found=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          got="$(sha256sum out/hosted/submission.tar | cut -d' ' -f1)"
+          echo "$runner: $url"; echo "sha256 $got (g1-runner.json says $want)"
+          [[ "$got" == "$want" ]] || { echo "::error::the hosted archive is not the one g1-runner.json describes"; exit 1; }
+          echo "found=yes" >> "$GITHUB_OUTPUT"
+      - name: Isolated containers must see only lo (the kit checks this)
+        if: steps.fetch.outputs.found == 'yes'
+        run: sudo sysctl -w net.core.fb_tunnels_only_for_init_net=1
+      - name: bash sim.sh --seconds 60, five times, on the hosted archive
+        if: steps.fetch.outputs.found == 'yes'
+        run: |
+          docker pull -q ros:foxy-ros-base
+          deploy/arena/run_sim.sh out/hosted/submission.tar out/hosted/sim 5 60 standing
+      - name: Summary
+        if: always() && steps.fetch.outputs.found == 'yes'
+        run: |
+          rm -f out/hosted/submission.tar
+          python3 deploy/arena/tools/summarize_run.py out/hosted >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.fetch.outputs.found == 'yes'
+        with:
+          name: arena-sim-hosted-${{ github.sha }}
+          path: |
+            out/hosted
+            !out/hosted/**/trace.npz
+          retention-days: 90
+      - name: Every standing run must report simulation_checks_complete
+        if: steps.fetch.outputs.found == 'yes'
+        run: |
+          python3 - <<'EOF'
+          import glob, json, sys
+          checks = sorted(glob.glob("out/hosted/sim/run-*/standing/builder-check.json"))
           status = [json.load(open(c))["status"] for c in checks]
           print(status)
           sys.exit(0 if len(status) == 5 and all(s == "simulation_checks_complete" for s in status) else 1)

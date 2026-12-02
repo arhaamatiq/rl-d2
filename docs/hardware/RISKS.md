@@ -19,51 +19,70 @@ each item could hurt hardware run 1.
 
 ## Known limits of the policy and controller
 
-* **Open-loop path.** The schedule commands velocities, not positions. In
-  Arena's simulator the robot ends about 3.5 m forward and 0.2–0.3 m to one
-  side, with some heading drift. It needs a clear lane of about 5 m × 2 m and
-  nothing downrange. There is no heading hold and no operator input: the
-  container has no command topic.
+* **The path is not closed-loop in position.** The controller holds heading
+  from the IMU yaw (DECISIONS H19) but has no position estimate, so the robot
+  drifts sideways. In Arena's plant with sensor and plant offsets and no pushes
+  it ends 3.4 to 5.0 m ahead (furthest 5.5 m) and from 0.3 m right to 1.8 m left
+  of its start line; under the wider GPU randomization 90% of robots stay
+  within 1.7 m of the line. It needs about 7 m × 4 m clear and nothing
+  downrange, or one of the shorter schedules. There is no operator input: the
+  container has no command topic. If the hardware `quat` carries no usable yaw
+  the hold either does nothing useful or, on a jump, switches itself off; the
+  walk is then the open-loop one, which veered by up to a radian in simulation.
 * **It will not get up.** After a tilt past 0.8 rad the controller only damps
   the joints, permanently. A human has to recover the robot.
-* **Ankle pitch is the tightest joint.** Peak ankle torque is 85–93% of the
-  profile's 35 N m rating in the perturbed simulator runs, and the policy holds
-  the ankle target at its joint limit at times. If the real ankle is weaker than
-  the profile says, standing margin goes first.
+* **Ankle pitch is the tightest joint, and it has no margin to the rating.**
+  The host clips every command so that the ankle's PD demand is at most 90% of
+  the 35 N m rating when the command arrives; between commands the demand
+  overshoots as the joint moves. In Arena's plant that was 8 ms above the
+  rating in the unperturbed 60 s run (peak 39.6 N m) and 6 to 46 ms in a
+  typical perturbed run (peak about 50 N m, worst run 184 ms). Training caps
+  ankle torque at 76 to 90% of the rating, so the policy does not depend on the
+  excess, but a real ankle weaker than the profile says loses standing margin
+  first. The knee exceeds its 20 rad/s speed rating briefly in some pushed runs
+  (a warning on Arena, not a stop), and ankle roll reaches its joint limit in
+  the hardest ones.
 * **Arms.** The policy holds them near its default pose (shoulder pitch 0.2,
   shoulder roll ±0.2, elbow 0.6 rad). Wherever they start, the controller moves
   them there over 4 s after handoff. Anything in that path, or a payload in the
   hands, was not modelled.
-* **Takeover.** In the 3 s after handoff the simulated robot shifts by 3 to 6 cm
-  with the arms where the host holds them. If the arms start hanging straight
-  down instead, it can take a balance step of up to about 0.3 m before settling
-  (worst of 24 perturbed runs; none fell). Keep the area around the start mark
-  clear by a metre in every direction.
+* **Takeover.** In the 3 s after handoff the simulated robot moves less than
+  9 cm when its arms start in the kit's pose (203 perturbed sessions). If the
+  arms start hanging straight down or anywhere else, it takes balance steps
+  while the controller brings them up: 0.05 to 0.1 m typically, 0.4 m at the
+  95th percentile, 0.8 m in the worst of 405 sessions; none fell. Keep the
+  area around the start mark clear by a metre in every direction, and start the
+  arms in the kit's pose if possible.
 * **Pushes.** With a 0.5 m/s horizontal velocity kick during walking or turning,
-  under the harder randomization, a fraction of a percent of simulated robots
-  fall or trip a motion stop (numbers in the run README). Nobody should push the
-  robot in run 1.
+  under the harder randomization, 6 of 2,048 simulated robots (0.3%) fall or
+  trip a motion stop. Without pushes it is 3 of 16,384 at that level and none
+  of 8,192 at the training level. Nobody should push the robot in run 1.
 * **Heat and battery.** Not modelled. The schedule is under a minute.
 
 ## Limits of the evidence
 
 * **The official simulator pass rate depends on the host.** `sim.sh` runs in
   real time and stops a run if its own event loop falls 0.2 s behind. On the
-  Mac used here, under memory pressure, some runs were stopped that way
-  (`loop_progress`, `action_timeout`, `postcheck_timeout`,
-  `checked_command_expired`), including runs of the kit's own template and runs
-  in which the submission never sent a command. Those stops are recorded, not
-  hidden, and none of them is a motion check. A quiet arm64 Linux machine would
-  settle it.
+  Mac used here, under memory pressure, most runs of one build were stopped
+  that way (`loop_progress`, `action_timeout`, `postcheck_timeout`,
+  `checked_command_expired`), as were runs of the kit's own template and runs in
+  which the submission never sent a command. Those stops are recorded, not
+  hidden, and none of them is a motion check. The same command also runs on a
+  native arm64 Linux CI runner (DECISIONS H20); results of both are in the run
+  README.
 * **`--counterfactuals` does not reach `simulation_checks_complete`** with kit
   `e93c492-v1`, for this or any controller (DECISIONS H11). The standing pose
   passes; in the other five the controller deliberately sends nothing.
 * **The in-process harness is not the official test.** It runs the kit's plant,
   checker and motor gate, and it reproduced an official run to the millisecond,
   but it has no ROS, no DDS and no container.
-* **One training seed** produced the submitted policy. Development runs on
-  other seeds behaved alike, but this is not the five-seed protocol of the v1
+* **One training seed** produced the submitted policy. A second seed of the
+  same recipe met the hardware bar too (13.1 minutes on a slower, shared
+  machine, against 6.9), but this is not the five-seed protocol of the v1
   record.
+* **The mjlab stress judge is not at zero.** At the level wider than training,
+  as deployed: 2 falls and 1 motion stop in 16,384 robots. The misses sit at
+  high foot friction (DECISIONS H18).
 * **Arena's automatic model screening was not used.** Its `g1-walker-99-v1`
   adapter expects a 99-input network that reads base linear velocity; this
   policy has 98 inputs and does not. Relabelling it to fit would be exactly what
