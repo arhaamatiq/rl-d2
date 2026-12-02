@@ -96,9 +96,12 @@ LEVELS: dict[str, Randomization] = {
     push_lin=0.0,
     push_ang=0.0,
     noise_scale=1.5,
-    reset_leg_offset=0.15,
-    reset_arm_offset=0.7,
-    reset_base_vel=0.3,
+    # Starts are not made harder: on Arena the policy always takes over from a
+    # robot the host is holding in a quiet stand. Large random joint offsets start
+    # limbs inside the body or the floor, which tests the contact solver, not the policy.
+    reset_leg_offset=0.05,
+    reset_arm_offset=0.5,
+    reset_base_vel=0.1,
   ),
   "nominal": Randomization(
     foot_friction=(1.0, 1.0),
@@ -126,6 +129,8 @@ LEVELS: dict[str, Randomization] = {
 # Commands the policy trains on. The hardware test uses vx 0.3-0.5 m/s and a slow
 # turn in place, well inside these.
 COMMAND_RANGES = {"lin_vel_x": (-0.5, 1.0), "lin_vel_y": (-0.4, 0.4), "ang_vel_z": (-1.0, 1.0)}
+
+ALIVE_BONUS = 10.0  # reward per second of not having fallen
 
 LEG_WAIST_JOINTS = tuple(spec.JOINT_NAMES[i] for i in spec.LEG_WAIST)
 ARM_JOINTS = tuple(spec.JOINT_NAMES[i] for i in spec.ARMS)
@@ -210,6 +215,12 @@ def make_hw_env_cfg(level: str = "train"):
   action = cfg.actions["joint_pos"]
   assert isinstance(action, JointPositionActionCfg)
   action.scale = dict(zip(spec.JOINT_NAMES, spec.ACTION_SCALE, strict=True))
+  # Arena clips every position target to the profile's joint limits before it
+  # reaches a motor. mjlab does not, so a target past a limit would act as extra
+  # torque in training and vanish on the robot. Clip here exactly as the host does.
+  action.clip = {
+    name: (lo, hi) for name, (lo, hi) in zip(spec.JOINT_NAMES, spec.HOST_POSITION_LIMITS, strict=True)
+  }
 
   # ---- observations ---------------------------------------------------------------
   n = r.noise_scale
@@ -462,7 +473,14 @@ def make_hw_env_cfg(level: str = "train"):
       func=mdp.angular_momentum_penalty, weight=-0.025, params={"sensor_name": "robot/root_angmom"}
     ),
     "is_terminated": RewardTermCfg(func=envs_mdp.is_terminated, weight=-200.0),
-    "joint_acc_l2": RewardTermCfg(func=envs_mdp.joint_acc_l2, weight=-2.5e-7),
+    # Not in the reference. With the host's stiff gains the smoothness penalties
+    # outweigh every positive term under the random actions PPO starts from
+    # (measured: -0.16 per step), and falling early then scores better than
+    # surviving. A constant alive bonus makes survival worth more than any exit.
+    "is_alive": RewardTermCfg(func=envs_mdp.is_alive, weight=ALIVE_BONUS),
+    # Reference weight is -2.5e-7 at 40-99 N m/rad. Joint accelerations under the
+    # same action noise scale with stiffness, so the weight is scaled down with it.
+    "joint_acc_l2": RewardTermCfg(func=envs_mdp.joint_acc_l2, weight=-1.0e-7),
     "joint_pos_limits": RewardTermCfg(func=envs_mdp.joint_pos_limits, weight=-10.0),
     "action_rate_l2": RewardTermCfg(func=envs_mdp.action_rate_l2, weight=-0.05),
     "foot_gait": RewardTermCfg(

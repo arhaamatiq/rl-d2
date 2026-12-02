@@ -15,6 +15,11 @@ Behaviour
           over control the commanded velocity is zero, so the handoff blends from
           the host's stand into the policy's own stand. From the handoff on, the
           command follows the schedule: stand, walk, turn, stand.
+          Arms: the host holds the arms wherever they were when it started. Before
+          the handoff the controller's arm targets simply follow the measured arm
+          angles; after it they move to the policy's arm targets over
+          ``arm_ramp_s``, so the arms never jump and never ask for a torque the
+          host would have to clip. The legs and waist are the policy's throughout.
   SAFE    Latched. Entered on a tilt past ``tilt_limit`` or non-finite input. Every
           joint target follows the measured joint angle with zero target velocity,
           which under the host's gains is pure damping: no policy output, no
@@ -127,8 +132,8 @@ class ControllerCore(object):
     self.action_scale = np.asarray(spec["action_scale"], dtype=np.float64)
     self.kp = [float(v) for v in spec["kp"]]
     self.kd = [float(v) for v in spec["kd"]]
-    soft = np.asarray(spec["soft_position_limits"], dtype=np.float64)
-    self.q_low, self.q_high = soft[:, 0], soft[:, 1]
+    hard = np.asarray(spec["position_limits"], dtype=np.float64)
+    self.hard_low, self.hard_high = hard[:, 0], hard[:, 1]
     self.dt = float(spec["control_dt"])
     self.period = float(spec["gait_period"])
     self.deadband = float(spec["command_deadband"])
@@ -150,8 +155,14 @@ class ControllerCore(object):
     self.tilt_limit = 0.8  # rad. Past 46 degrees the policy is switched off for good.
     self.action_clip = 8.0  # Raw action clamp, far outside anything a healthy policy emits.
     self.cmd_accel = (0.6, 0.6, 1.2)  # m/s^2, m/s^2, rad/s^2 slew limit on the command.
-    self.min_period = 0.018  # s. Never run the policy faster than about 50 Hz.
+    # The policy runs once per ``decimation`` state messages. The count is measured,
+    # not assumed: 1 on a 50 Hz feed (Arena's simulator), 10 on a 500 Hz feed. Counting
+    # messages instead of timing them means a late or bunched message is still one
+    # control step, exactly as in training, and is never skipped.
+    self.decimation = 1
     self.assume_control_s = 8.0  # Start the schedule if the host never reports handoff.
+    self.arm_ramp_s = 3.0  # Arms go from where the host held them to the policy's targets.
+    self.arm_index = [i for i, name in enumerate(self.joint_names) if i >= 15]
 
     self.gate_index = []
     for i, name in enumerate(self.joint_names[:15]):
@@ -168,10 +179,13 @@ class ControllerCore(object):
     self.handoff_time = None
     self.handoff_seen_flag = False
     self.saw_control_key = False
-    self.last_act_time = None
+    self.arrivals = []  # arrival times of recent state messages, for the feed rate
+    self.feed_period = None
+    self.skip = 0
     self.clock_s = 0.0  # gait clock, seconds since the policy started
     self.steps = 0
     self.last_action = np.zeros(self.n, dtype=np.float64)
+    self.arm_hold = None  # measured arm angles at the handoff
     self.command = np.zeros(3, dtype=np.float64)
     self.infer_ms = []
     self.max_abs_action = 0.0
@@ -189,6 +203,22 @@ class ControllerCore(object):
       if not low <= q[i] <= high:
         return "%s at %.2f rad" % (name, q[i])
     return None
+
+  def _measure_feed(self, now):
+    """Median spacing of the last state messages -> how many make one 20 ms control step."""
+    self.arrivals.append(now)
+    if len(self.arrivals) > 101:
+      del self.arrivals[0]
+    if len(self.arrivals) >= 11 and (self.feed_period is None or len(self.arrivals) % 25 == 1):
+      gaps = sorted(self.arrivals[i + 1] - self.arrivals[i] for i in range(len(self.arrivals) - 1))
+      period = gaps[len(gaps) // 2]
+      if period > 0.0:
+        self.feed_period = period
+        decimation = max(1, int(round(self.dt / period)))
+        if decimation != self.decimation:
+          self._log("[rld2] state feed every %.1f ms: one policy step per %d messages"
+                    % (1000.0 * period, decimation))
+          self.decimation = decimation
 
   def _target_command(self, now):
     if self.handoff_time is None:
@@ -237,6 +267,14 @@ class ControllerCore(object):
       "tau": [0.0] * self.n,
     }
 
+  def _hold(self, q):
+    """Targets that follow the measured joints: zero position error, so only damping acts.
+
+    Clipped to the robot's hard limits, not the soft ones, so a joint resting
+    between the two is not pulled anywhere.
+    """
+    return self._frame(np.clip(q, self.hard_low, self.hard_high))
+
   def _enter_safe(self, reason):
     if self.mode != SAFE:
       self.mode = SAFE
@@ -280,11 +318,12 @@ class ControllerCore(object):
     if not finite:
       self._enter_safe("non-finite or malformed state")
       if self.mode == SAFE and self.arm_time is not None and q.shape == (self.n,) and np.isfinite(q).all():
-        return self._frame(np.clip(q, self.q_low, self.q_high))
+        return self._hold(q)
       return None
 
     gravity = projected_gravity(quat)
     tilt = tilt_from_gravity(gravity)
+    self._measure_feed(now)
 
     if self.mode == PREARM:
       block = self._standing(q, tilt, gyro)
@@ -302,13 +341,14 @@ class ControllerCore(object):
       self._enter_safe("tilt %.2f rad past the %.2f rad limit" % (tilt, self.tilt_limit))
     if self.mode == SAFE:
       # Nothing can be published before a session exists.
-      return self._frame(np.clip(q, self.q_low, self.q_high)) if self.arm_time is not None else None
+      return self._hold(q) if self.arm_time is not None else None
 
-    # ACTIVE. Hold the policy to its training rate if the feed is faster than 50 Hz.
-    if self.last_act_time is not None and now - self.last_act_time < self.min_period:
+    # ACTIVE. One policy step per ``decimation`` state messages.
+    if self.skip > 0:
+      self.skip -= 1
       return None
-    elapsed = self.dt if self.last_act_time is None else min(0.04, max(0.01, now - self.last_act_time))
-    self.last_act_time = now
+    self.skip = self.decimation - 1
+    elapsed = self.dt
 
     if "control_ready" in state:
       self.saw_control_key = True
@@ -329,15 +369,34 @@ class ControllerCore(object):
     self.infer_ms.append((time.perf_counter() - t0) * 1000.0)
     if not np.isfinite(action).all():
       self._enter_safe("policy produced a non-finite action")
-      return self._frame(np.clip(q, self.q_low, self.q_high))
+      return self._hold(q)
     self.max_abs_action = max(self.max_abs_action, float(np.max(np.abs(action))))
     action = np.clip(action, -self.action_clip, self.action_clip)
     self.last_action = action
     self.clock_s += elapsed
     self.steps += 1
-    targets = np.clip(self.default_pose + self.action_scale * action, self.q_low, self.q_high)
     self.last_status = (now, tilt)
+    targets = self.targets_from_action(action)
+    arms = self.arm_index
+    if self.handoff_time is None:
+      targets[arms] = np.clip(q[arms], self.hard_low[arms], self.hard_high[arms])
+    else:
+      if self.arm_hold is None:
+        self.arm_hold = np.clip(q[arms], self.hard_low[arms], self.hard_high[arms])
+      x = min(1.0, max(0.0, (now - self.handoff_time) / self.arm_ramp_s))
+      blend = x * x * (3.0 - 2.0 * x)
+      if blend < 1.0:
+        targets[arms] = (1.0 - blend) * self.arm_hold + blend * targets[arms]
     return self._frame(targets)
+
+  def targets_from_action(self, action):
+    """Joint position targets for a raw policy action.
+
+    Clipped to the robot's joint limits, which is what the host does to every
+    target anyway and what the training environment does too.
+    """
+    return np.clip(self.default_pose + self.action_scale * np.asarray(action, dtype=np.float64),
+                   self.hard_low, self.hard_high)
 
   # ---- reporting --------------------------------------------------------------------
   def status(self):
@@ -352,5 +411,6 @@ class ControllerCore(object):
       "command": [round(float(v), 3) for v in self.command],
       "infer_ms_mean": round(float(np.mean(ms)), 4) if ms else None,
       "infer_ms_max": round(float(np.max(ms)), 4) if ms else None,
+      "decimation": self.decimation,
       "max_abs_action": round(self.max_abs_action, 3),
     }

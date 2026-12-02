@@ -187,10 +187,16 @@ def soft_position_limits() -> tuple[tuple[float, float], ...]:
   return tuple(out)
 
 
-# target = DEFAULT_POSE + ACTION_SCALE * action. 0.25 is what unitree_rl_gym and
-# NVIDIA GR00T WBC use on a real G1 with these leg gains. The 5 N m wrist
-# joints get a smaller scale so a unit action stays inside their torque budget.
-ACTION_SCALE: tuple[float, ...] = _by_pattern({"wrist_pitch": 0.05, "wrist_yaw": 0.05}, default=0.25)
+# target = DEFAULT_POSE + ACTION_SCALE * action.
+#   Legs and waist: 0.25 rad per unit action, the value unitree_rl_gym and NVIDIA
+#   GR00T WBC pair with these leg gains on real G1s.
+#   Arms: 0.1, wrist pitch/yaw 0.03. At the host's 60 N m/rad that is 6 N m and
+#   1.8 N m per unit action, the same torque authority unitree_rl_mjlab gives its
+#   arm joints (0.25 * effort / stiffness), and inside the 5 N m wrist budget.
+ACTION_SCALE: tuple[float, ...] = _by_pattern(
+  {"wrist_pitch": 0.03, "wrist_yaw": 0.03, "shoulder": 0.1, "elbow": 0.1, "wrist_roll": 0.1},
+  default=0.25,
+)
 
 # Kit plant joint properties (g1_robot.xml): the nominal the training randomizes around.
 PLANT_ARMATURE = 0.01

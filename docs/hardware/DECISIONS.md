@@ -1,0 +1,160 @@
+# Hardware track decisions
+
+Every non-obvious choice on the `hardware` branch, in the order it was made, with
+the evidence behind it. The v1 speedrun's decisions are in the top-level
+[`DECISIONS.md`](../../DECISIONS.md) (D1 to D13) and are not changed by anything here.
+
+Sources referred to below:
+* **Kit**: HIM Arena G1 builder kit `e93c492-v1`
+  (<https://arena.himrobotics.com/policy-contracts/g1-builder-kit-e93c492-v1.zip>,
+  sha256 `42b235a8…2222c`, upstream revision `e93c4926…c397`).
+* **Unitree reference**: `unitreerobotics/unitree_rl_mjlab` at `f954f6e` (Apache-2.0),
+  task `Unitree-G1-Flat` and `deploy/robots/g1`.
+
+## H1. The kit decides the interface, and the repo records the kit instead of copying it
+The kit has no licence of its own; it only carries third-party notices for the
+Unitree meshes and the NVIDIA balance model it bundles. So no kit file is
+committed. `deploy/arena/fetch_kit.sh` downloads the zip, checks its sha256 and
+unpacks it into the git-ignored `deploy/arena/.kit/`; the Dockerfile takes the
+kit's ROS message package from there as a build context. Where the handoff
+brief and the kit disagree, the kit wins (H3, H10).
+
+## H2. Deployable observation: IMU, encoders, command, clock, last action
+The v1 policy reads base linear velocity, which the robot cannot measure (the
+kit: "Base position/velocity needs a configured qualified source"). The hardware
+policy is retrained on a 98-value observation, the same terms in the same order
+as the Unitree reference's actor: pelvis gyro (3), projected gravity (3), velocity
+command (3), gait clock sin/cos (2), joint positions relative to the default pose
+(29), joint velocities (29), previous action (29). The critic keeps privileged
+terms (base velocity, foot contact). The kit's state feed also exposes simulator
+ground truth (base position and velocity, height); the controller reads only
+`q`, `dq`, `quat`, `gyro` and the startup flags.
+
+## H3. Gains are the host's, not the reference's
+The brief said to copy Unitree's gains (40 to 99 N m/rad). The kit overrides that:
+`JointRules.process_command` → `checked_targets` builds every accepted command
+with `"kp": limits.kp, "kd": limits.kd` from `profiles/g1_type5.template.json`,
+whatever the submission sent ("Host-approved gains apply"). The robot therefore
+runs hip 150/2, knee 200/4, ankle 40/2, waist 60/1.5, arms and wrists 60/1.5.
+A policy trained on softer gains would meet a different plant on its first step,
+so the actuators in `rl_d2.hw.env_cfg` use the profile values and
+`tests/test_hw_spec.py` compares them with the kit's file joint by joint.
+Torque limits are 90% of the profile ratings, the budget the kit's
+`limit_torque_target` clips position targets to.
+
+*Open question for HIM (in the write-up): the profile is named "template" and
+marked `profile_calibrated: false`. If the robot's real profile has other gains
+the policy should be retrained on them; training randomizes kp ±15% and kd
+−30/+60% as cover.*
+
+## H4. Action scale: 0.25 rad for legs and waist, 0.1 for arms, 0.03 for wrist pitch/yaw
+Unitree's rule (0.25 × effort / stiffness) assumes its own gains. With the
+host's leg gains the proven pairing is 0.25 rad per unit action
+(unitree_rl_gym G1; NVIDIA GR00T WBC, which is also the balance policy the kit
+runs before handoff). Arms at the host's 60 N m/rad get 0.1 (6 N m per unit
+action, the torque authority the Unitree rule gives its arm joints) and the
+5 N m wrist joints 0.03. First attempt used 0.25 everywhere; the light arm links
+then produced most of the joint-acceleration penalty under action noise.
+
+## H5. Default pose: Unitree HOME, which is also where the host leaves the robot
+Legs −0.1 / 0.3 / −0.2 (hip pitch / knee / ankle pitch). The kit's startup
+controller (GR00T balance) holds exactly these leg angles before handoff, so the
+one-second handoff blend starts next to the policy's own neutral. Arms use
+Unitree's 0.35 / ±0.18 / 0.87 (shoulder pitch / roll / elbow).
+
+## H6. Rewards: Unitree's set, plus an alive bonus and a rescaled acceleration penalty
+Terms, weights and shapes are the Unitree reference's (velocity tracking, gait
+clock agreement, posture, foot clearance and slip, soft landing, stand-still,
+termination −200). Two changes, both measured:
+* Under the random actions PPO starts from, the host's stiff gains made the
+  smoothness penalties outweigh every positive term (−0.16 per step against
+  +0.02), so ending the episode early scored better than surviving: by iteration
+  135 the mean episode was 9 steps long. An **alive bonus of 10 per second**
+  makes survival worth more than any exit; episodes reached 980 of 1000 steps by
+  iteration 150.
+* `joint_acc_l2` −2.5e-7 → **−1e-7**: joint accelerations under the same action
+  noise scale with stiffness.
+Command deadband (|v| + |w| ≤ 0.1 means stand) is applied where the command is
+read instead of where it is sampled, so mjlab's stock command term, which the
+CUDA-graph runner patches, stays untouched.
+
+## H7. Position targets are clipped to the joint limits in training, as the host clips them
+mjlab leaves position targets unbounded, so a target past a joint limit acts as
+extra torque in simulation; the kit clips every target to the profile limits
+first. The parity test caught the controller and the environment disagreeing on
+an ankle-roll target. Both now clip to the profile's hard limits.
+
+## H8. Randomization: centred on the kit's plant, wider than the reference
+| quantity | training | stress (judging only) | reference |
+|---|---|---|---|
+| foot friction | 0.35 – 2.0 | 0.25 – 2.2 | 0.3 – 1.6 |
+| kp scale / kd scale | 0.85–1.15 / 0.7–1.6 | 0.75–1.25 / 0.5–2.0 | none |
+| motor strength (torque limit scale) | 0.85 – 1.0 | 0.75 – 1.0 | none |
+| joint armature (log-uniform × 0.01) | 0.35 – 2.6 | 0.25 – 3.5 | none |
+| joint friction loss, N m | 0 – 0.6 | 0 – 0.9 | none |
+| added joint damping, N m s/rad | 0 – 1.0 | 0 – 1.5 | none |
+| torso and pelvis density | ×0.85 – 1.22 | ×0.79 – 1.32 | none |
+| torso centre of mass | ±5 cm | ±7 cm | ±5 cm |
+| encoder bias | ±0.015 rad | ±0.025 rad | ±0.015 rad |
+| action latency | 0 – 20 ms | 0 – 30 ms | none |
+| observation latency | none | 0 – 20 ms | none |
+| observation noise | reference | ×1.5 | reference |
+| pushes | ±0.5 m/s every 4–8 s | scheduled by the evaluator | ±0.5 m/s every 5–6 s |
+| arm start pose | ±0.5 rad | ±0.5 rad | fixed |
+The kit plant's values (armature 0.01, friction loss 0.3, foot friction 2.0) and
+the real G1's reflected inertias (0.0036 to 0.025) are both inside the training
+ranges. Commands train on vx −0.5…1.0, vy ±0.4, wz ±1.0; the hardware test uses
+vx 0.3 and 0.5 and wz ±0.4.
+
+## H9. Same PPO machinery as the v1 record
+`hw_v1` = the hardware task on the v1 Track A runner: rollout and update as CUDA
+graphs, KL target 0.02, symmetry augmentation, 8 epochs, bf16. The mirror map
+gained one rule for the gait clock (both components flip: the mirrored gait is
+the same gait half a period later). One capture blocker appeared (a tensor built
+from a Python tuple inside the gait reward) and was fixed by building it once.
+Measured: 0.39 to 0.47 s per iteration at 4096 envs, the same as Track A.
+
+## H10. The controller only arms a robot that is standing, and never fights a fall
+* **Arming gate.** Nothing is published until the pelvis has been within 20° of
+  upright, the base nearly still and every leg joint inside a standing band for
+  0.3 s. The first command is what starts the host's startup balance controller,
+  so a robot that is seated or lying down is left alone under the host's damping.
+* **Handoff.** The policy runs with a zero command from arming, so the host's
+  blend goes from its stand into the policy's stand; the command schedule starts
+  when the host reports `control_ready`.
+* **Arms.** Arm targets follow the measured arm angles until handoff and ramp to
+  the policy's over 3 s after it. Without this the report listed elbow torque
+  warnings (26 N m demand against 25) while the host still held the arms.
+* **Safe hold.** A tilt past 0.8 rad or a non-finite input switches, for the rest
+  of the session, to targets that follow the measured joints with zero target
+  velocity: under the host's gains that is pure damping.
+* **Rate.** One policy step per state message, never faster than 50 Hz.
+
+## H11. `--counterfactuals` cannot report `simulation_checks_complete` with this kit
+The brief requires it; the kit makes it unreachable for any submission.
+`check_report.py` demands a recorded policy handoff in all six start poses, but
+`StartupBalance` only hands over after the pelvis has been within 0.15 rad of
+upright for a second, and in the five non-standing poses the host's own balance
+controller, which runs as soon as a first command is accepted and ignores the
+submission until handoff, throws the robot around: `base_angular_speed_limit` at
+0.35 to 0.60 s in all five, with `policy_handoff_at_secs: null`. The kit's own
+template controller produces exactly this (baseline in `runs/hw-01/baseline/`),
+and the in-process replica reproduces the stop times to the millisecond.
+Given that, the safest available behaviour is H10's gate: in those poses the
+controller sends nothing, the robot stays in host damping and the report is
+`no_command` with zero commands and no violation. This is recorded as a kit
+limitation to raise with HIM, not as a pass.
+
+## H12. Evidence comes from three places, and only one of them is official
+1. `bash sim.sh` from the kit, unmodified, in Docker on native arm64: the official
+   check. Real time, so one run costs a minute, and on Docker Desktop it is
+   sensitive to host load (a stall of 0.2 s in the kit's own simulator process is
+   a `loop_progress` or `checked_command_expired` violation; it happened to the
+   kit's template and to an idle no-command run while the Mac was busy).
+2. `deploy/arena/harness/kit_harness.py`: the kit's plant, checker and motor gate
+   imported and driven in-process on a virtual clock. Used for seeded
+   perturbations and per-substep margins. It reproduced the official template run
+   to the millisecond (fall at 4.472 s, pelvis height 0.47425 m) but has no ROS
+   or container in it.
+3. `rl_d2.hw.stress_eval`: mjlab on GPU, thousands of robots, harder
+   randomization than training, with Arena's stops recomputed.

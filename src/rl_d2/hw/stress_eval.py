@@ -6,8 +6,10 @@ stand), each with its own draw of the ``stress`` randomization level, which is
 wider than training in every quantity.
 
 A robot counts as failed if it
-  * falls (pelvis tilt past 1.0 rad or pelvis below 0.28 m: the kit's fall check), or
-  * would have tripped one of Arena's motion stops: base angular speed past
+  * falls at any time (pelvis tilt past 1.0 rad or pelvis below 0.28 m: the kit's fall
+    check), or
+  * after the first 2 s (the host's own startup window on Arena) would have tripped
+    one of Arena's motion stops: base angular speed past
     6 rad/s on any axis, or the checker's weighted joint-velocity oscillation
     ("thrash") score at or above 1.5 for 0.5 s. The thrash score is recomputed here
     with the same filter constants and joint weights as ``robot_safety/thrash.py``.
@@ -50,6 +52,9 @@ THRASH_FAST_HZ, THRASH_SLOW_HZ, THRASH_AVG_S = 25.0, 4.0, 0.15
 _LEG_W, _ARM_W = (4.0, 4.0, 4.0, 4.0, 2.0, 2.0), (3.0, 3.0, 3.0, 1.0, 0.25, 0.25, 0.25)
 THRASH_WEIGHTS = _LEG_W * 2 + (4.0,) * 3 + _ARM_W * 2
 CMD_ACCEL = (0.6, 0.6, 1.2)  # the controller's command slew limits
+# Arena's host balances the robot for at least 2 s before handing over. Motion stops
+# and margins are judged from this point on; falls are counted from the first step.
+SETTLE_S = 2.0
 
 
 def controller_schedule(name: str = "run1"):
@@ -240,9 +245,10 @@ def run(checkpoint: Path, level: str = "stress", num_envs: int = 2048, seed: int
     score = thrash.update(dq, dt)
     spin = gyro.abs().amax(dim=1)
 
+    judged = t >= SETTLE_S
     new_fall = alive & ((tilt > FALL_TILT_RAD) | (z < FALL_HEIGHT_M))
-    new_thrash = alive & (thrash.evidence >= THRASH_PERSIST_S)
-    new_spin = alive & (spin > BASE_ANGULAR_SPEED_LIMIT)
+    new_thrash = alive & (thrash.evidence >= THRASH_PERSIST_S) & judged
+    new_spin = alive & (spin > BASE_ANGULAR_SPEED_LIMIT) & judged
     fell |= new_fall
     thrash_stop |= new_thrash & ~new_fall
     spin_stop |= new_spin & ~new_fall
@@ -251,21 +257,22 @@ def run(checkpoint: Path, level: str = "stress", num_envs: int = 2048, seed: int
     alive &= ~newly
 
     m = alive.float()
-    live = alive.unsqueeze(1)
+    live = (alive & judged).unsqueeze(1)
     max_torque = torch.where(live, torch.maximum(max_torque, robot.data.qfrc_actuator.abs()), max_torque)
     max_speed = torch.where(live, torch.maximum(max_speed, dq.abs()), max_speed)
     q_lo = torch.where(live, torch.minimum(q_lo, q), q_lo)
     q_hi = torch.where(live, torch.maximum(q_hi, q), q_hi)
-    max_thrash = torch.where(alive, torch.maximum(max_thrash, score), max_thrash)
-    max_tilt = torch.where(alive, torch.maximum(max_tilt, tilt), max_tilt)
-    max_spin = torch.where(alive, torch.maximum(max_spin, spin), max_spin)
+    scored = alive & judged
+    max_thrash = torch.where(scored, torch.maximum(max_thrash, score), max_thrash)
+    max_tilt = torch.where(scored, torch.maximum(max_tilt, tilt), max_tilt)
+    max_spin = torch.where(scored, torch.maximum(max_spin, spin), max_spin)
     step_change = (action - prev_action).abs().amax(dim=1) if k > 0 else torch.zeros(N, device=device)
-    max_action_step = torch.where(alive, torch.maximum(max_action_step, step_change), max_action_step)
+    max_action_step = torch.where(scored, torch.maximum(max_action_step, step_change), max_action_step)
     prev_action = action
 
     v = robot.data.root_link_lin_vel_b
     for i, (a, b, cmd) in enumerate(bounds):
-      if a + 1.5 <= t < b:  # skip the command slew and the gait settling
+      if max(a + 1.5, SETTLE_S) <= t < b:  # skip the command slew and the gait settling
         c = torch.tensor(cmd, device=device)
         seg_err[i, 0] += torch.linalg.norm(c[:2] - v[:, :2], dim=1) * m
         seg_err[i, 1] += (c[2] - gyro[:, 2]).abs() * m

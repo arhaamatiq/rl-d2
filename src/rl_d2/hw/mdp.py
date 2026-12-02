@@ -107,24 +107,38 @@ def body_orientation_l2(
   return projected[..., :2].square().sum(dim=-1).mean(dim=-1)
 
 
-def feet_gait(
-  env: ManagerBasedRlEnv,
-  period: float,
-  offset: tuple[float, ...],
-  threshold: float,
-  command_name: str,
-  sensor_name: str,
-) -> torch.Tensor:
-  """Fraction of feet whose contact state matches the gait clock (0 when standing)."""
-  sensor: ContactSensor = env.scene[sensor_name]
-  is_contact = sensor.data.current_contact_time > 0
-  global_phase = ((env.episode_length_buf * env.step_dt) / period).unsqueeze(1)
-  offsets = torch.as_tensor(offset, device=env.device, dtype=global_phase.dtype).view(1, -1)
-  is_stance = ((global_phase + offsets) % 1.0) < threshold
-  reward = (is_stance == is_contact).float().mean(dim=1)
-  command = env.command_manager.get_command(command_name)
-  assert command is not None
-  return reward * (_total(command) > spec.COMMAND_DEADBAND).float()
+class feet_gait:
+  """Fraction of feet whose contact state matches the gait clock (0 when standing).
+
+  A class so the per-foot phase offsets live on the device from construction: a
+  tensor built from a Python tuple inside the step would be a host-to-device copy,
+  which a CUDA graph capture cannot record.
+  """
+
+  def __init__(self, cfg, env: ManagerBasedRlEnv):
+    self.offsets = torch.tensor(cfg.params["offset"], device=env.device, dtype=torch.float32).view(1, -1)
+
+  def __call__(
+    self,
+    env: ManagerBasedRlEnv,
+    period: float,
+    offset: tuple[float, ...],
+    threshold: float,
+    command_name: str,
+    sensor_name: str,
+  ) -> torch.Tensor:
+    del offset  # resolved in __init__
+    sensor: ContactSensor = env.scene[sensor_name]
+    is_contact = sensor.data.current_contact_time > 0
+    global_phase = ((env.episode_length_buf * env.step_dt) / period).unsqueeze(1)
+    is_stance = ((global_phase + self.offsets) % 1.0) < threshold
+    reward = (is_stance == is_contact).float().mean(dim=1)
+    command = env.command_manager.get_command(command_name)
+    assert command is not None
+    return reward * (_total(command) > spec.COMMAND_DEADBAND).float()
+
+  def reset(self, env_ids=None) -> None:
+    del env_ids
 
 
 def feet_clearance(
