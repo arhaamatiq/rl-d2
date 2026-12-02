@@ -16,16 +16,17 @@ robot behind HIM Arena differs from Unitree's own deployment:
     first unknown the policy meets is Arena's simulator and the second is a real
     robot whose joint friction, latency and foot contact nobody has measured.
 
-Three levels:
-  ``train``    what the policy learns on.
-  ``stress``   harder than training in every randomized quantity; used only to judge.
-  ``nominal``  no randomization, no noise; used for parity tests.
+Levels:
+  ``train``     what the first recipe (``hw_v1``) learns on.
+  ``train_v2``  the same with a wider foot-friction range (``hw_v2``, the submitted recipe).
+  ``stress``    harder than ``train`` in every randomized quantity; used only to judge.
+  ``nominal``   no randomization, no noise; used for parity tests.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from rl_d2.hw import spec
 
@@ -125,6 +126,12 @@ LEVELS: dict[str, Randomization] = {
     reset_base_vel=0.0,
   ),
 }
+
+# Second training level, after the first official run was diagnosed: every robot that
+# tripped a stop under stress had foot friction at the edges of the first range
+# (mostly above 1.9), and the builder kit's own feet are at 2.0. The range now
+# covers the stress range on both sides. Nothing else changes.
+LEVELS["train_v2"] = replace(LEVELS["train"], foot_friction=(0.25, 2.6))
 
 # Commands the policy trains on. The hardware test uses vx 0.3-0.5 m/s and a slow
 # turn in place, well inside these.
