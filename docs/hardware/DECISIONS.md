@@ -85,9 +85,12 @@ first. The parity test caught the controller and the environment disagreeing on
 an ankle-roll target. Both now clip to the profile's hard limits.
 
 ## H8. Randomization: centred on the kit's plant, wider than the reference
+Values are those of the submitted recipe (`hw_v3`); the two rows that changed
+after the first official runs say so.
+
 | quantity | training | stress (judging only) | reference |
 |---|---|---|---|
-| foot friction | 0.35 – 2.0 | 0.25 – 2.2 | 0.3 – 1.6 |
+| foot friction | 0.25 – 2.6 (was 0.35 – 2.0, H15) | 0.25 – 2.2 | 0.3 – 1.6 |
 | kp scale / kd scale | 0.85–1.15 / 0.7–1.6 | 0.75–1.25 / 0.5–2.0 | none |
 | motor strength (torque limit scale) | 0.85 – 1.0 | 0.75 – 1.0 | none |
 | joint armature (log-uniform × 0.01) | 0.35 – 2.6 | 0.25 – 3.5 | none |
@@ -97,10 +100,11 @@ an ankle-roll target. Both now clip to the profile's hard limits.
 | torso centre of mass | ±5 cm | ±7 cm | ±5 cm |
 | encoder bias | ±0.015 rad | ±0.025 rad | ±0.015 rad |
 | action latency | 0 – 20 ms | 0 – 30 ms | none |
-| observation latency | none | 0 – 20 ms | none |
+| observation latency | 0 – 20 ms (was none, H13) | 0 – 20 ms | none |
 | observation noise | reference | ×1.5 | reference |
 | pushes | ±0.5 m/s every 4–8 s | scheduled by the evaluator | ±0.5 m/s every 5–6 s |
 | arm start pose | ±0.5 rad | ±0.5 rad | fixed |
+| leg start pose | ±0.15 rad (was ±0.1, H16) | ±0.05 rad | not compared |
 The kit plant's values (armature 0.01, friction loss 0.3, foot friction 2.0) and
 the real G1's reflected inertias (0.0036 to 0.025) are both inside the training
 ranges. Commands train on vx −0.5…1.0, vy ±0.4, wz ±1.0; the hardware test uses
@@ -122,13 +126,15 @@ Measured: 0.39 to 0.47 s per iteration at 4096 envs, the same as Track A.
 * **Handoff.** The policy runs with a zero command from arming, so the host's
   blend goes from its stand into the policy's stand; the command schedule starts
   when the host reports `control_ready`.
-* **Arms.** Arm targets follow the measured arm angles until handoff and ramp to
-  the policy's over 3 s after it. Without this the report listed elbow torque
-  warnings (26 N m demand against 25) while the host still held the arms.
+* **Arms.** Arm targets follow the measured arm angles until handoff. Without
+  this the report listed elbow torque warnings (26 N m demand against 25) while
+  the host still held the arms. What happens after handoff is H17.
 * **Safe hold.** A tilt past 0.8 rad or a non-finite input switches, for the rest
   of the session, to targets that follow the measured joints with zero target
   velocity: under the host's gains that is pure damping.
-* **Rate.** One policy step per state message, never faster than 50 Hz.
+* **Rate.** One policy step per 20 ms of the host's state feed, counted on the
+  host's own observation ids, so dropped, bunched or faster messages cannot
+  change the control period.
 
 ## H11. `--counterfactuals` cannot report `simulation_checks_complete` with this kit
 The brief requires it; the kit makes it unreachable for any submission.
@@ -232,3 +238,39 @@ changes from `hw_v2`. The in-process harness now reports the takeover directly
 
 What this cost: two official 30-minute runs that are not the submitted policy.
 What it bought: the failure was found in a simulator instead of on HIM's robot.
+
+## H17. After handoff the controller moves the arms itself, and the policy does not see them until they have arrived
+`hw_v3` at an early checkpoint passed 25 of 25 perturbed takeovers, so the pose
+fix of H16 held. Two more things were then found in the same place.
+
+* **A harness bug had hidden the arms.** Changing a body mass in the in-process
+  harness (`mj_setConst`) reset the robot to the model's reference pose, so every
+  *seeded* run so far had started with the arms hanging straight down, while the
+  nominal run started in the kit's own start pose. The harness now saves and
+  restores the state around mass changes and draws the arm start from three
+  cases by seed (kit pose, hanging, random), so the earlier seeded results for
+  `hw_v1` and `hw_v2` were takeovers from hanging arms only.
+* **Arms far from the default pose disturbed the takeover.** The policy reads
+  arm angles relative to its default pose. With the arms 0.6 to 1.3 rad away it
+  saw an input it treats as a large disturbance and stepped to catch itself.
+  The controller now owns the arms for the first 4 s after handoff: it moves
+  them on a smooth ramp from where the host held them to the default arm pose,
+  and during that time the policy is shown default arm angles, zero arm
+  velocities and its own previous arm actions as zero. After 4 s the arms are
+  the policy's. Schedule timing is unchanged: the first 10 s are a stand either
+  way.
+
+Effect in Arena's plant, 24 perturbed stand-only runs, worst value in the 3 s
+after handoff (tilt rad / horizontal speed m/s / drift m): arms in the kit's
+pose 0.11 / 0.12 / 0.05; arms random 0.10 / 0.18 / 0.06; arms hanging
+0.18 / 0.35 / 0.34. All 24 pass. A robot whose arms start hanging can still take
+a balance step of up to about 0.3 m at takeover; the host's own startup
+controller holds the arms in the kit pose in the simulator, so that is the
+sensitivity case, not the expected one.
+
+Tried and removed: a "bumpless" takeover that faded a constant offset between
+the host's last targets and the policy's first ones. It lowered the nominal
+transient and raised the perturbed one (it holds the policy away from the
+targets it is asking for exactly when it needs them), so it is not in the
+controller.
+

@@ -559,6 +559,35 @@ def tracking_summary(rows, schedule_rows, handoff_time):
   return out
 
 
+def run_case(job):
+  """One session, as a picklable job: (kit, bundle, pose, seed, perturbation, schedule, seconds, trace)."""
+  from controller.core import SCHEDULES
+
+  kit, bundle, pose, seed, pert, schedule, seconds, trace = job
+  record = pose == "standing"
+  s = Session(kit, bundle, pose=pose, schedule=schedule, perturbation=pert, seconds=seconds, record=record)
+  r = s.run()
+  rep = r["report"]
+  row = {
+    "pose": pose, "seed": seed, "passed": r["passed"], "status": rep["status"],
+    "reason": rep["reason"], "detail": rep.get("detail"), "stop_time": rep["stop_time_seconds"],
+    "seconds": round(rep["seconds"], 2), "commands": rep["commands"],
+    "handoff": rep.get("policy_handoff_at_secs"), "coverage_problem": r["coverage_problem"],
+    "margins": r["margins"], "controller": r["controller"], "perturbation": r["perturbation"],
+    "final_position": rep["motion"]["final_position"],
+    "warnings": {k: v.get("limits") for k, v in rep["warnings"].items() if v.get("limits")},
+    "controller_log": r["controller_log"],
+  }
+  if record:
+    row["tracking"] = tracking_summary(r["rows"], SCHEDULES[schedule], s.handoff_sim_time)
+    if trace:
+      np.savez_compressed(
+        trace, time=np.array([x["t"] for x in r["rows"]]),
+        qpos=np.array([x["qpos"] for x in r["rows"]]),
+        command=np.array([x["command"] for x in r["rows"]]))
+  return row
+
+
 def main():
   from controller.core import SCHEDULES
 
@@ -569,6 +598,8 @@ def main():
   ap.add_argument("--schedule", default="run1", choices=sorted(SCHEDULES))
   ap.add_argument("--seconds", type=float, default=60.0)
   ap.add_argument("--seeds", type=int, default=0, help="0 = one nominal run; N = N perturbed seeds")
+  ap.add_argument("--seed-start", type=int, default=0, help="first perturbation seed (with --seeds)")
+  ap.add_argument("--jobs", type=int, default=1, help="sessions to run in parallel (one process each)")
   ap.add_argument("--hard", action="store_true", help="1.5x wider perturbations")
   ap.add_argument("--arms", default=None, choices=("hanging",), help="start with the arms straight down")
   ap.add_argument("--lock-waist", action="store_true", help="waist roll and pitch mechanically locked")
@@ -579,7 +610,7 @@ def main():
 
   poses = POSES if args.pose == "all" else (args.pose,)
   cases = [(None, Perturbation.nominal())] if args.seeds == 0 else [
-    (s, Perturbation.sample(s, hard=args.hard)) for s in range(args.seeds)]
+    (s, Perturbation.sample(s, hard=args.hard)) for s in range(args.seed_start, args.seed_start + args.seeds)]
   for _, pert in cases:
     if args.arms:
       pert.arm_start = args.arms
@@ -587,38 +618,34 @@ def main():
       pert.lock_waist = True
     if args.latency_ms is not None:
       pert.latency_s, pert.latency_jitter_s = args.latency_ms / 1000.0, 0.0
+  jobs = [(args.kit, args.bundle, pose, seed, pert, args.schedule, args.seconds, None)
+          for pose in poses for seed, pert in cases]
+  if args.save_trace:
+    first = next((i for i, j in enumerate(jobs) if j[2] == "standing"), None)
+    if first is not None:
+      jobs[first] = jobs[first][:-1] + (args.save_trace,)
+
+  def show(row):
+    m = row["margins"] or {}
+    print(f"{row['pose']:10s} seed={row['seed']!s:5s} {'PASS' if row['passed'] else 'FAIL':4s} "
+          f"status={row['status']:13s} reason={row['reason']!s:28s} t={row['seconds']:5.1f} "
+          f"torque={m.get('torque_peak_fraction_of_limit')} thrash={m.get('thrash_peak_weighted_rms')} "
+          f"tilt={m.get('tilt_peak_rad')} handoff: tilt={m.get('handoff_tilt_peak_rad')} "
+          f"speed={m.get('handoff_speed_peak_mps')} drift={m.get('handoff_drift_m')}", flush=True)
+
   results = []
-  for pose in poses:
-    for seed, pert in cases:
-      record = pose == "standing"
-      s = Session(args.kit, args.bundle, pose=pose, schedule=args.schedule, perturbation=pert,
-                  seconds=args.seconds, record=record)
-      r = s.run()
-      rep = r["report"]
-      row = {
-        "pose": pose, "seed": seed, "passed": r["passed"], "status": rep["status"],
-        "reason": rep["reason"], "detail": rep.get("detail"), "stop_time": rep["stop_time_seconds"],
-        "seconds": round(rep["seconds"], 2), "commands": rep["commands"],
-        "handoff": rep.get("policy_handoff_at_secs"), "coverage_problem": r["coverage_problem"],
-        "margins": r["margins"], "controller": r["controller"], "perturbation": r["perturbation"],
-        "final_position": rep["motion"]["final_position"],
-        "warnings": {k: v.get("limits") for k, v in rep["warnings"].items() if v.get("limits")},
-        "controller_log": r["controller_log"],
-      }
-      if record:
-        row["tracking"] = tracking_summary(r["rows"], SCHEDULES[args.schedule], s.handoff_sim_time)
-        if args.save_trace and not results:
-          np.savez_compressed(
-            args.save_trace, time=np.array([x["t"] for x in r["rows"]]),
-            qpos=np.array([x["qpos"] for x in r["rows"]]),
-            command=np.array([x["command"] for x in r["rows"]]))
+  if args.jobs > 1 and len(jobs) > 1:
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+      for row in pool.map(run_case, jobs):  # results come back in job order
+        results.append(row)
+        show(row)
+  else:
+    for job in jobs:
+      row = run_case(job)
       results.append(row)
-      m = row["margins"] or {}
-      print(f"{pose:10s} seed={seed!s:5s} {'PASS' if row['passed'] else 'FAIL':4s} status={row['status']:13s} "
-            f"reason={row['reason']!s:28s} t={row['seconds']:5.1f} "
-            f"torque={m.get('torque_peak_fraction_of_limit')} thrash={m.get('thrash_peak_weighted_rms')} "
-            f"tilt={m.get('tilt_peak_rad')} handoff: tilt={m.get('handoff_tilt_peak_rad')} "
-            f"speed={m.get('handoff_speed_peak_mps')} drift={m.get('handoff_drift_m')}", flush=True)
+      show(row)
   n_pass = sum(r["passed"] for r in results)
   print(f"passed {n_pass}/{len(results)}")
   if args.out:

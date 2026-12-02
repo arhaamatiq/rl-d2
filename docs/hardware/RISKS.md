@@ -14,7 +14,8 @@ each item could hurt hardware run 1.
 | 4 | **Total latency**, sensor to motor, through HIM's checker and motor gate. | Balance control at 50 Hz degrades as latency grows. | Trained with 0–20 ms actuation latency plus 0–20 ms sensor latency. In Arena's plant the policy still passes with one and with two extra control steps (20 and 40 ms) of delay, tracking more slowly. Beyond about 60 ms total is untested. |
 | 5 | **Whether the waist roll/pitch joints are locked** on HIM's unit. | The policy drives them; a locked joint ignores it. | Passes in Arena's plant with both joints held rigid. |
 | 6 | **Real joint friction, backlash and motor torque-speed limits.** | The host's kd of 2 on a 150 N m/rad hip is underdamped in an ideal simulator; the real gearbox adds damping nobody here has measured. | Friction loss 0–0.6 N m, added damping 0–1 N m s/rad, armature ×0.35–2.6, torque limit ×0.85–1.0 in training. No system identification was possible. |
-| 7 | **Floor.** | Friction below about 0.35, a soft mat, a slope or a cable under a foot are all outside training. | Trained and judged on flat rigid ground, friction 0.35–2.0 (judge: 0.25–2.2). Ask for a flat, hard, dry floor. |
+| 7 | **Floor.** | Friction below about 0.25, a soft mat, a slope or a cable under a foot are all outside training. | Trained on flat rigid ground, friction 0.25–2.6 (judge: 0.25–2.2). Ask for a flat, hard, dry floor. |
+| 8 | **Where the host holds the robot at handoff.** In the simulator the host's balance controller hands over from a crouch (hip pitch −0.40, knee 0.74, ankle −0.35, pelvis 0.756 m) with the arms in the kit's start pose. | The policy's default pose was chosen to match that stance (DECISIONS H16). A host that hands over from a clearly different stance on hardware puts the takeover back outside what was tested. | Training starts episodes within ±0.15 rad per leg joint of the default pose and ±0.5 rad per arm joint; the controller moves the arms itself for 4 s after handoff (H17). Question 5 in the write-up. |
 
 ## Known limits of the policy and controller
 
@@ -29,9 +30,15 @@ each item could hurt hardware run 1.
   profile's 35 N m rating in the perturbed simulator runs, and the policy holds
   the ankle target at its joint limit at times. If the real ankle is weaker than
   the profile says, standing margin goes first.
-* **Arms.** The policy holds them near Unitree's default pose (0.35 / ±0.18 /
-  0.87). Wherever they start, they are moved there over 3 s after handoff.
-  Anything in that path, or a payload in the hands, was not modelled.
+* **Arms.** The policy holds them near its default pose (shoulder pitch 0.2,
+  shoulder roll ±0.2, elbow 0.6 rad). Wherever they start, the controller moves
+  them there over 4 s after handoff. Anything in that path, or a payload in the
+  hands, was not modelled.
+* **Takeover.** In the 3 s after handoff the simulated robot shifts by 3 to 6 cm
+  with the arms where the host holds them. If the arms start hanging straight
+  down instead, it can take a balance step of up to about 0.3 m before settling
+  (worst of 24 perturbed runs; none fell). Keep the area around the start mark
+  clear by a metre in every direction.
 * **Pushes.** With a 0.5 m/s horizontal velocity kick during walking or turning,
   under the harder randomization, a fraction of a percent of simulated robots
   fall or trip a motion stop (numbers in the run README). Nobody should push the

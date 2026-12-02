@@ -4,11 +4,14 @@ Re-runs the stress evaluation for one checkpoint, records per-robot failure type
 the peak base angular speed per axis, and compares each failed robot's sampled physical
 parameters with the population.
 """
-import json, math, sys
+import sys
 from pathlib import Path
+
 import torch
+
 from rl_d2 import policy as policy_io
-from rl_d2.hw import spec, stress_eval as se
+from rl_d2.hw import spec
+from rl_d2.hw import stress_eval as se
 
 ck, seed, n = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
 schedule = se.controller_schedule("run1")

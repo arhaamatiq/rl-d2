@@ -35,7 +35,8 @@ Everything about this submission is under `runs/hw-01/`.
 * After arming it runs the policy with a zero velocity command, so your startup
   blend goes from your stand into the policy's stand. When the state reports
   `control_ready` the schedule below starts. Arm targets follow the measured arm
-  angles until then and move to the policy's arm pose over 3 s afterwards.
+  angles until then; over the next 4 s the controller moves the arms slowly to
+  the policy's arm pose (shoulder pitch 0.2, roll ±0.2, elbow 0.6 rad).
 * If the pelvis tilts past 0.8 rad, or any input is non-finite, it switches for
   the rest of the session to targets that follow the measured joints with zero
   target velocity (damping only under your gains). It does not try to recover.
@@ -106,7 +107,7 @@ Per session, time-stamped on one clock:
 2. **IMU.** Is `quat` in `/safety/policy_state` the pelvis IMU orientation, w-x-y-z, with body x forward, y left, z up, and `gyro` in rad/s in the same frame, as in the kit simulator?
 3. **State feed.** At what rate does `/safety/policy_state` arrive on the robot, and does it carry `control_ready` and `policy_handoff_at_secs` as in the simulator?
 4. **Waist.** Are waist roll and pitch free or mechanically locked on your unit? (The policy passes in your plant either way.)
-5. **Arms at start.** Where are the arms when a session starts? (Any pose works; they are moved slowly after handoff.)
+5. **Stance at handoff.** In your simulator the startup controller hands over from a crouch (hip pitch −0.40, knee 0.74, ankle pitch −0.35 rad) with the arms in the kit's start pose (shoulder 0.18 / ±0.17, elbow 1.28). Is that also where the real robot stands when `control_ready` goes true? The policy was trained to take over from that stance; arms anywhere are handled, but with the arms hanging straight down the simulated robot sometimes takes one balance step at takeover.
 6. **Environment variables.** Can a session set `RLD2_SCHEDULE` or `G1_TASK_COMMAND` for the container, or should each schedule be a separate image?
 
 ## Evidence so far (all simulation)
