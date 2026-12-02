@@ -353,3 +353,82 @@ image from the commit, runs `bash sim.sh --seconds 60` five times and
 `runs/hw-01/submission.tar` is built on the Mac; the CI image is a rebuild of
 the same commit, and `image.json` in both places records commit and policy hash.
 
+Outcome for the submitted image (`98c2307`): 5 of 5 on CI, and 5 of 5 for the
+archive itself on the Mac once Docker had been restarted and the machine was
+quieter. Across the three builds the Mac completed 9 of 30 standing runs and
+the CI runner 15 of 15. A third job, `hosted-archive`, downloads the archive
+from the URL in `g1-runner.json` and runs the same check on those bytes.
+
+## H21. The controller keeps its ankle requests inside the torque rating
+Arena's host applies its own gains, so a position target is a torque request:
+`kp × (target − q) − kd × dq`. The official report of the image built at
+`7fec22a` carried one warning in an undisturbed run: `joint_torque_limit`,
+ankle pitch, 39.6 N m against a 35 N m rating, 4 times. Reading it as "the ankle
+is overloaded for 8 ms" (which the first version of the run README did) was
+wrong. Measured where the kit measures it:
+
+* **What the plant is asked for** between commands, every 2 ms, after the
+  host's clip: at most 31.9 N m in the undisturbed run. Never over the rating.
+* **What the controller's commands ask for** when the host receives them: over
+  the rating on 4 commands, all in the second after the robot is told to stop
+  from 0.5 m/s. The host clips each to 90% of the rating and notes it. With
+  pushes it was most runs: 91 of 96 perturbed sessions, up to 1.48 × the
+  rating, always ankle pitch.
+
+The policy learned this in training, where motor torque was capped and a target
+far past what the cap allows cost nothing. In Arena's simulator it is a warning.
+But the kit's checker takes `enforce_torque`, on by default and switched off only
+by the simulator, and with it a submitted command over a rating is a
+`joint_torque_limit` stop. Whether HIM's hardware host enforces it is not in the
+kit (question 7 in the write-up).
+
+So the controller now applies the host's own projection (`limit_torque_target`)
+to each ankle-pitch target before sending it, one step earlier and a notch
+tighter: the PD demand of a submitted ankle target is at most **80% of the
+rating** for the joint state the controller last saw (the host clips at 90%
+with fresher state; training capped torque at 76 to 90%). No retraining.
+
+| in Arena's plant | before | with the ankle budget |
+|---|---|---|
+| undisturbed run: largest request / rating | 1.13 (4 commands over) | 0.80 (none over) |
+| undisturbed run: warnings in the report | 1 | 0 |
+| undisturbed run: speed at 0.3 and 0.5 m/s, turn rate at 0.4 rad/s | 0.343, 0.574, 0.398 | 0.343, 0.573, 0.396 |
+| 608 perturbed sessions passing | 608 | 608 |
+| perturbed sessions with a command over a rating | 91 of the 96 measured | 2 of 608 (one knee command each, at 1.07, in the hardest pushed set) |
+
+What it does not cover is latency. The budget holds for the joint state the
+controller saw; the host works the demand out when the command arrives. With
+one extra control step of latency the undisturbed run still peaks at 0.93, but
+among 64 perturbed sessions without pushes one had a single ankle command at
+1.00, and with two extra steps 5 of 64 had commands up to 1.06.
+
+**Does it make the walking worse?** Not measurably, once the comparison is fair.
+The mjlab judge caps motor torque and never modelled the host's clip, which
+exists on the robot whatever the controller does. With that clip added to the
+judge (`--host-clip`), 16,384 stress-randomized robots per row:
+
+| mjlab, stress level, heading hold | falls | motion stops | failure rate |
+|---|---|---|---|
+| host clip only (the controller before this change) | 10 | 8 | 0.110% |
+| host clip + ankle budget (**as deployed**) | 14 | 8 | 0.134% |
+| host clip + the same budget on all 29 joints | 14 | 7 | 0.128% |
+
+Three rows inside each other's noise. The same table says something less
+welcome about earlier evidence: the 0.018% reported for the previous image left
+the host's clip out. A far-away target holds full torque for a whole control
+step under a torque cap and only for its first instant under the host's
+projection, and at the stress level that costs about 0.1 percentage points
+whatever the controller does. At the training randomization it is still 0 of
+8,192. Training with the host's projection in the loop is the obvious next
+recipe; it was not done for this submission.
+
+Why ankle pitch only: that is where the requests were, the budget on every
+joint was no better in either simulator apart from the two knee commands above,
+and a change confined to two joints leaves the rest of a controller that had
+passed everything exactly as it was.
+
+Tried and dropped: extrapolating each joint along its measured speed for 40 ms
+before projecting (it did not reduce the over-rating commands at +45 ms
+latency, because what changes the demand in transit is foot-strike
+acceleration, which the speed does not predict), and lower fractions (0.75 and
+0.7 did not help that tail either).

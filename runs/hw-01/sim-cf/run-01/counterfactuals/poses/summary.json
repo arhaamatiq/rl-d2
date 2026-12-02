@@ -6,8 +6,8 @@
   "poses": [
     {
       "pose": "standing",
-      "status": "violation",
-      "reason": "observation_timeout",
+      "status": "within_limits",
+      "reason": null,
       "fall_check": true,
       "safety_checks": true,
       "control_path": "submission",
@@ -31,7 +31,7 @@
         "thrash_enforcement": true
       },
       "scene": null,
-      "commands": 1572,
+      "commands": 3001,
       "policy": null,
       "execution": "docker_ros",
       "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json"
@@ -70,8 +70,8 @@
     },
     {
       "pose": "supine",
-      "status": "violation",
-      "reason": "loop_progress",
+      "status": "no_command",
+      "reason": null,
       "fall_check": false,
       "safety_checks": true,
       "control_path": "submission",

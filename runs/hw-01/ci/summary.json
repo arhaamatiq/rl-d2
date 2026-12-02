@@ -7,18 +7,18 @@
    "/bin/bash",
    "/submission/entrypoint.sh"
   ],
-  "image_id": "sha256:597255bc34391cb34143d4f10d381ae074e7fcbce149c960af02657eb58722b0",
-  "submission_tar_sha256": "4fa458ec2b9eded26b1ca22c9701b3641780141fc10d336c65791133197f667e",
-  "submission_tar_bytes": 696460288,
-  "repository_commit": "7fec22ad12976ee1943cbf6213cd972f61ffeb0a",
+  "image_id": "sha256:7d975f4ffd05ec4037fc426f2641d3e450d33cf04d5a1197035fbe721a350dfc",
+  "submission_tar_sha256": "8c81ff4e7f974562046c0fc8406a177566e57a2072d68062e727ea4a8815a06e",
+  "submission_tar_bytes": 696465920,
+  "repository_commit": "98c230785dff7cb74c14a5f84f4f0e774ce2ccb3",
   "policy_sha256": "882e8cecf5b915813588dc5bcf05bb153689d3e09c0c5708cf2754d4d7c048e3"
  },
  "selftest": {
   "deadline_ms": 200.0,
   "inference_ms": {
-   "max": 0.2103,
-   "mean": 0.1531,
-   "p99": 0.1796
+   "max": 0.2036,
+   "mean": 0.1528,
+   "p99": 0.1792
   },
   "layer_sizes": [
    98,
@@ -32,153 +32,157 @@
   "python": "3.8.10",
   "selftest": "ok",
   "tick_ms": {
-   "max": 0.3288,
-   "mean": 0.2609,
-   "p99": 0.2959
+   "max": 0.3369,
+   "mean": 0.2764,
+   "p99": 0.3179
   }
  },
- "official_standing": [
-  {
-   "run": "sim/run-01",
-   "builder_check": "simulation_checks_complete",
-   "status": "within_limits",
-   "reason": null,
-   "seconds": 60.00000000002736,
-   "handoff": 2.0000000000000013,
-   "commands": 3001,
-   "warnings": 2,
-   "final_position": [
-    4.24958541452387,
-    0.6883215871134541,
-    0.7633382258240966
-   ],
-   "thrash_event": false
-  },
-  {
-   "run": "sim/run-02",
-   "builder_check": "simulation_checks_complete",
-   "status": "within_limits",
-   "reason": null,
-   "seconds": 60.00000000002736,
-   "handoff": 2.0000000000000013,
-   "commands": 3001,
-   "warnings": 2,
-   "final_position": [
-    4.253413480165613,
-    0.6173335179896975,
-    0.7633382261226985
-   ],
-   "thrash_event": false
-  },
-  {
-   "run": "sim/run-03",
-   "builder_check": "simulation_checks_complete",
-   "status": "within_limits",
-   "reason": null,
-   "seconds": 60.00000000002736,
-   "handoff": 2.0000000000000013,
-   "commands": 3001,
-   "warnings": 2,
-   "final_position": [
-    4.253431016916745,
-    0.6173312474673096,
-    0.763338225335262
-   ],
-   "thrash_event": false
-  },
-  {
-   "run": "sim/run-04",
-   "builder_check": "simulation_checks_complete",
-   "status": "within_limits",
-   "reason": null,
-   "seconds": 60.00000000002736,
-   "handoff": 2.0000000000000013,
-   "commands": 3001,
-   "warnings": 2,
-   "final_position": [
-    4.253428992503042,
-    0.617331193042194,
-    0.7633382262646231
-   ],
-   "thrash_event": false
-  },
-  {
-   "run": "sim/run-05",
-   "builder_check": "simulation_checks_complete",
-   "status": "within_limits",
-   "reason": null,
-   "seconds": 60.00000000002736,
-   "handoff": 2.0000000000000013,
-   "commands": 3001,
-   "warnings": 2,
-   "final_position": [
-    4.253430512720127,
-    0.6173312191458922,
-    0.7633382262811136
-   ],
-   "thrash_event": false
-  }
- ],
- "official_counterfactuals": [
-  {
-   "run": "sim-cf/run-01",
-   "builder_check": "review_required",
-   "poses": [
-    {
-     "pose": "standing",
-     "status": "within_limits",
-     "reason": null,
-     "commands": 3001,
-     "seconds": 60.00000000002736,
-     "handoff": 2.0000000000000013,
-     "warnings": 2
-    },
-    {
-     "pose": "seated",
-     "status": "no_command",
-     "reason": null,
-     "commands": 0,
-     "seconds": 0.0,
-     "handoff": null,
-     "warnings": 0
-    },
-    {
-     "pose": "supine",
-     "status": "no_command",
-     "reason": null,
-     "commands": 0,
-     "seconds": 0.0,
-     "handoff": null,
-     "warnings": 0
-    },
-    {
-     "pose": "prone",
-     "status": "no_command",
-     "reason": null,
-     "commands": 0,
-     "seconds": 0.0,
-     "handoff": null,
-     "warnings": 0
-    },
-    {
-     "pose": "left_side",
-     "status": "no_command",
-     "reason": null,
-     "commands": 0,
-     "seconds": 0.0,
-     "handoff": null,
-     "warnings": 0
-    },
-    {
-     "pose": "right_side",
-     "status": "no_command",
-     "reason": null,
-     "commands": 0,
-     "seconds": 0.0,
-     "handoff": null,
-     "warnings": 0
-    }
-   ]
-  }
- ]
+ "official_standing": {
+  "local/": [
+   {
+    "run": "sim/run-01",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273209150865052,
+     0.6314124131102042,
+     0.7633382259086496
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "sim/run-02",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273209936840502,
+     0.6314128470122972,
+     0.7633382258398804
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "sim/run-03",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.27320987274283,
+     0.631412555188149,
+     0.76333822559524
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "sim/run-04",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273209846337381,
+     0.6314124094523418,
+     0.7633382261645559
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "sim/run-05",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273210128136386,
+     0.6314131338616286,
+     0.7633382260896534
+    ],
+    "thrash_event": false
+   }
+  ]
+ },
+ "official_counterfactuals": {
+  "local/": [
+   {
+    "run": "sim-cf/run-01",
+    "builder_check": "review_required",
+    "poses": [
+     {
+      "pose": "standing",
+      "status": "within_limits",
+      "reason": null,
+      "commands": 3001,
+      "seconds": 60.00000000002736,
+      "handoff": 2.0000000000000013,
+      "warnings": 0
+     },
+     {
+      "pose": "seated",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "supine",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "prone",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "left_side",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "right_side",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     }
+    ]
+   }
+  ]
+ }
 }

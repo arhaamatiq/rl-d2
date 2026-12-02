@@ -12,7 +12,7 @@ Loaded image: rld2-g1:hw-01
 #3 DONE 0.0s
 
 #4 [internal] load metadata for ghcr.io/astral-sh/uv:0.8.22
-#4 DONE 1.0s
+#4 DONE 0.6s
 
 #5 [internal] load .dockerignore
 #5 transferring context: 2B done
@@ -30,22 +30,22 @@ Loaded image: rld2-g1:hw-01
 #8 transferring context: 796B done
 #8 DONE 0.0s
 
-#9 [stage-0 5/9] RUN source /opt/ros/foxy/setup.bash     && colcon build --packages-select him_safety_interfaces        --base-paths /tmp/ros2        --build-base /opt/him_safety/build        --install-base /opt/him_safety/install     && rm -rf /tmp/ros2
+#9 [stage-0 3/9] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential cmake python3-pip python3-colcon-common-extensions     ros-foxy-rosidl-default-generators ros-foxy-rmw-fastrtps-cpp     && rm -rf /var/lib/apt/lists/*
 #9 CACHED
 
-#10 [stage-0 4/9] COPY ros2 /tmp/ros2
+#10 [stage-0 7/9] COPY containers/sim/desktop_entry.sh /usr/local/bin/desktop_entry.sh
 #10 CACHED
 
-#11 [stage-0 7/9] COPY containers/sim/desktop_entry.sh /usr/local/bin/desktop_entry.sh
+#11 [stage-0 6/9] RUN uv python install 3.12     && uv venv /opt/plant --python 3.12     && uv pip install --python /opt/plant/bin/python --no-cache        "numpy>=1.26,<3" "mujoco>=3.3.2,<3.4" "onnxruntime>=1.22,<2"        "onnx>=1.17,<2" "pyyaml>=6,<7"
 #11 CACHED
 
 #12 [stage-0 2/9] COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /usr/local/bin/uv
 #12 CACHED
 
-#13 [stage-0 3/9] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential cmake python3-pip python3-colcon-common-extensions     ros-foxy-rosidl-default-generators ros-foxy-rmw-fastrtps-cpp     && rm -rf /var/lib/apt/lists/*
+#13 [stage-0 4/9] COPY ros2 /tmp/ros2
 #13 CACHED
 
-#14 [stage-0 6/9] RUN uv python install 3.12     && uv venv /opt/plant --python 3.12     && uv pip install --python /opt/plant/bin/python --no-cache        "numpy>=1.26,<3" "mujoco>=3.3.2,<3.4" "onnxruntime>=1.22,<2"        "onnx>=1.17,<2" "pyyaml>=6,<7"
+#14 [stage-0 5/9] RUN source /opt/ros/foxy/setup.bash     && colcon build --packages-select him_safety_interfaces        --base-paths /tmp/ros2        --build-base /opt/him_safety/build        --install-base /opt/him_safety/install     && rm -rf /tmp/ros2
 #14 CACHED
 
 #15 [stage-0 8/9] RUN chmod +x /usr/local/bin/desktop_entry.sh
@@ -58,8 +58,8 @@ Loaded image: rld2-g1:hw-01
 #17 exporting layers done
 #17 exporting manifest sha256:12571767c80f1b47d4fa2b80e97218bc2cd6717b0b5f805ed33dd986ef80a5d7 done
 #17 exporting config sha256:840267f3c5b321870feb0f174f6c70e770edaf4f9c67774669f123dd3141cf0c done
-#17 exporting attestation manifest sha256:6c734d38a9b61b6065d61dc49155218306e53bf18a4b5e320a2f61a24bff15ca done
-#17 exporting manifest list sha256:0472045d35e1af982fbc03fd06347e4f8d162dc1f786893e76548f4679928120 done
+#17 exporting attestation manifest sha256:1784a3f0eae39fcf75325247198c9fb48a421c7bbb8a71655ad56ab03800ab58 done
+#17 exporting manifest list sha256:c94d44a9f0741e669a526ebc56f8407aa4576922214ee6780f56a37b12043031 done
 #17 naming to docker.io/library/g1-desktop-sim:local done
 #17 unpacking to docker.io/library/g1-desktop-sim:local done
 #17 DONE 0.0s
@@ -82,7 +82,7 @@ Starting standing (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Recreated 
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
-container "140ed835526488de8d59ded484d24e356ca380912894aa492da782f125286c68" exited with status code 0
+container "fde88c17e1870a0377c678e72bd6122ce347815751611f2c2a2e7f753e805d90" exited with status code 0
 Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-04/standing/report.json
 {
   "startup_balance_required": true,
@@ -97,82 +97,47 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-04/standing/repo
   "detail": null,
   "stop_time_seconds": null,
   "stop": null,
-  "warnings": {
-    "left_ankle_pitch": {
-      "limits": [
-        {
-          "reason": "joint_torque_limit",
-          "value": 40.27517283528886,
-          "limit": 35.0,
-          "units": "Nm",
-          "count": 4,
-          "torque_kind": "PD demand"
-        }
-      ],
-      "torque_target_clipping": {
-        "active": false,
-        "q_requested": 0.5236,
-        "q_commanded": 0.32167206435698315,
-        "requested_torque_nm": 39.57711742572067,
-        "command_budget_nm": 31.5,
-        "hard_limit_nm": 35,
-        "count": 4,
-        "max_correction_rad": 0.21937932088222156
-      }
-    },
-    "right_ankle_pitch": {
-      "torque_target_clipping": {
-        "active": false,
-        "q_requested": 0.5236,
-        "q_commanded": 0.522469038343618,
-        "requested_torque_nm": 31.545238466255277,
-        "command_budget_nm": 31.5,
-        "hard_limit_nm": 35,
-        "count": 1,
-        "max_correction_rad": 0.0011309616563819347
-      }
-    }
-  },
+  "warnings": {},
   "response_error_rad": {
     "last": [
-      0.004442727240807132,
-      0.016773825207760537,
-      -0.010518143584475559,
-      0.0617223154615989,
-      -0.0946155959071911,
-      -0.024925562365075545,
-      0.0026517622943459385,
-      -0.016180560777237486,
-      0.010024025337684685,
-      0.06108969555261834,
-      -0.09612808044253252,
-      0.025232123366597563,
-      -3.613673874997437e-06,
-      -0.0010404755905576103,
-      0.011615001993748097,
-      0.01600553224887663,
-      -0.020914765167079963,
-      -0.005815045506282612,
-      0.02130827194491658,
-      7.453710508517359e-05,
-      0.004852468263792694,
-      -0.0005532687630955945,
-      0.015919671964272186,
-      0.021172247339493883,
-      0.0059093942182124074,
-      0.021292620080308078,
-      -6.585346907314951e-05,
-      0.004850931988196958,
-      0.0005584577432139401
+      0.004444704435721036,
+      0.016932596760272672,
+      -0.0106048132949038,
+      0.06173490211302046,
+      -0.0944896365106565,
+      -0.02498871146079419,
+      0.0026558523626378228,
+      -0.016338185248991798,
+      0.010109688162351499,
+      0.06109509902770183,
+      -0.0961162748057861,
+      0.025290957831403553,
+      -3.010857150893354e-06,
+      -0.0010407158034890062,
+      0.011612808089106785,
+      0.01600317075461366,
+      -0.020917431031116568,
+      -0.0058151702575970875,
+      0.021308332634152882,
+      7.290043890779106e-05,
+      0.004852611726418166,
+      -0.0005534366209135524,
+      0.015917659040701665,
+      0.021174181161623035,
+      0.0059092879950950325,
+      0.021292781103666947,
+      -6.431188249550121e-05,
+      0.004851168898266783,
+      0.0005586292195072966
     ],
-    "max_abs": 0.7874059057320388
+    "max_abs": 0.7879164238805223
   },
-  "commands": 2991,
-  "steps": 2992,
-  "seconds": 59.84000000002717,
+  "commands": 3000,
+  "steps": 3000,
+  "seconds": 60.00000000002736,
   "lowstate": false,
   "hardware_authorization": false,
-  "session_id": "sim-25ca31b3b8d0",
+  "session_id": "sim-bf53a9adb821",
   "pose": "standing",
   "scene": null,
   "safety_checks": true,
@@ -205,12 +170,12 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-04/standing/repo
       0.79
     ],
     "final_position": [
-      4.2416583408632516,
-      0.6960547021296536,
-      0.763344792410252
+      4.274193014660591,
+      0.6226808454676779,
+      0.7633382255502359
     ],
-    "max_forward_position": 4.273728503082388,
-    "minimum_pelvis_height": 0.7482076008001453,
+    "max_forward_position": 4.306277671539037,
+    "minimum_pelvis_height": 0.7482000961348153,
     "fell": false,
     "upright_at_end": true
   },
@@ -220,71 +185,71 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-04/standing/repo
     "metrics": {
       "reason": null,
       "joint_indices": [],
-      "weighted_rms": 1.9353211786530165e-06,
-      "weighted_energy": 3.745468064542902e-12,
+      "weighted_rms": 1.448021391979799e-06,
+      "weighted_energy": 2.0967659516311148e-12,
       "weighted_rms_limit": 1.5,
       "persistence_elapsed_secs": 0.0,
       "oscillatory_rms": [
-        1.978454505524495e-06,
-        2.5247172045055926e-06,
-        4.898485295227839e-07,
-        4.110209401697717e-06,
-        1.6682002915248e-06,
-        7.26682018289746e-07,
-        1.4700160898752334e-06,
-        2.6781150840230595e-06,
-        6.31765213533773e-07,
-        4.169552250631842e-06,
-        2.014815424621038e-06,
-        6.08557833114052e-07,
-        1.4164960782214845e-07,
-        3.942003430521866e-08,
-        3.726079914488506e-07,
-        2.1770462945641084e-06,
-        8.812693972431518e-07,
-        9.806037599368923e-07,
-        5.814302973723507e-07,
-        1.5416205011002634e-06,
-        2.1359269403087732e-07,
-        7.457439291919445e-07,
-        2.148100313508341e-06,
-        9.060402143744281e-07,
-        1.0290937669973255e-06,
-        5.508468798254546e-07,
-        1.4627527790490404e-06,
-        2.780686965241724e-07,
-        7.82144197001907e-07
+        1.3410928310302546e-06,
+        2.2819646756910673e-06,
+        9.844396088294305e-07,
+        2.6691482339016093e-06,
+        1.717087657037949e-06,
+        4.7542981724692793e-07,
+        8.811470027901982e-07,
+        2.4154987008552965e-06,
+        1.0076997645186015e-06,
+        2.7278609574819074e-06,
+        1.6320866250608702e-06,
+        4.041977320863023e-07,
+        1.325444581919634e-07,
+        3.66466502409859e-08,
+        2.5030327724399646e-07,
+        1.622793107221814e-06,
+        5.174027197478654e-07,
+        6.612154222105462e-07,
+        3.384193953028382e-07,
+        1.3367000390307323e-06,
+        1.339410332768354e-07,
+        4.3305220613932727e-07,
+        1.5966027331672625e-06,
+        5.391446474394518e-07,
+        6.841342930086221e-07,
+        3.236887561970466e-07,
+        1.2627891061821922e-06,
+        1.8111555475757548e-07,
+        4.548229527727078e-07
       ],
       "activity_rms": [
-        0.00012247826814992498,
-        0.0007641014451270993,
-        0.0006766368440943085,
-        4.3157668791125386e-05,
-        0.0001654598693707705,
-        2.5901118284171793e-05,
-        0.0002080157745098244,
-        0.0008259076999045968,
-        0.0005811721278715738,
-        7.445215343826501e-05,
-        0.0001469514300468984,
-        3.306835793345632e-05,
-        7.150356242488495e-05,
-        3.7804079710195996e-06,
-        0.00013212405093801676,
-        0.00012934895461836298,
-        0.00017582805805700058,
-        5.770897076133671e-05,
-        0.0002026685048001563,
-        0.0001533177342471443,
-        5.469891259566098e-05,
-        7.653248934812635e-06,
-        0.0001380703842320371,
-        0.00013449078723735652,
-        4.8112663368157595e-05,
-        0.00016395330764630057,
-        0.00010118502255676875,
-        6.052483727189104e-05,
-        2.4589385069296383e-05
+        0.0001159647981475931,
+        0.0007522311957415125,
+        0.0006719932390439642,
+        5.354564641890697e-05,
+        0.00016119389818849633,
+        2.3488643737761586e-05,
+        0.00021195158982891405,
+        0.0008133134851438719,
+        0.0005760055355260914,
+        6.052621436959508e-05,
+        0.00014880004917471886,
+        3.102889369749605e-05,
+        7.082712377537805e-05,
+        3.577091640774533e-06,
+        0.00013207761445535094,
+        0.00012074704822221907,
+        0.00017786740394255547,
+        5.436684451683492e-05,
+        0.00020397297559098706,
+        0.00015120141118102706,
+        5.465477445856024e-05,
+        8.496311407195415e-06,
+        0.00012959602291874136,
+        0.00013672520889756068,
+        4.466867251931546e-05,
+        0.0001652555917462211,
+        9.902020472525918e-05,
+        6.049984623218531e-05,
+        2.5942325702487106e-05
       ],
       "joint_weights": [
         4.0,
@@ -318,38 +283,38 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-04/standing/repo
         0.25
       ],
       "energy_share": [
-        0.05687464384408757,
-        0.09261728222578751,
-        0.0034865040269470514,
-        0.24546775488010156,
-        0.020217755661577005,
-        0.0038364132794483623,
-        0.031398632258389986,
-        0.10421375030335038,
-        0.005799331997100856,
-        0.25260700801537217,
-        0.029492194683744703,
-        0.002690545072725879,
-        0.00029153943426856295,
-        2.257878403449017e-05,
-        0.002017301837180483,
-        0.05164914610384717,
-        0.008463406400003617,
-        0.010478881410074446,
-        0.0012280099317595599,
-        0.0021582488857504727,
-        4.143042211616442e-05,
-        0.0005050402884933347,
-        0.050284823973052624,
-        0.008945873763973319,
-        0.011540847777036909,
-        0.001102220159725198,
-        0.001943069948016366,
-        7.021837476507897e-05,
-        0.0005555462572693721
+        0.04668102445449369,
+        0.13515761863102652,
+        0.025153640806083385,
+        0.18491327201420416,
+        0.03826287805496464,
+        0.0029333611252960598,
+        0.020152059333326335,
+        0.15143850479343313,
+        0.026356334497550128,
+        0.19313774505282974,
+        0.03456838676556835,
+        0.0021202176507963103,
+        0.00045598005321239844,
+        3.485710085829906e-05,
+        0.001626131895710405,
+        0.05126373779071843,
+        0.005211243596538246,
+        0.008510790673121126,
+        0.0007431443759904731,
+        0.0028984821846935,
+        2.9102480289871154e-05,
+        0.0003042168216803135,
+        0.04962239217416352,
+        0.00565841186618923,
+        0.00911101330582238,
+        0.0006798575624755714,
+        0.002586809023567194,
+        5.3212567587079074e-05,
+        0.0003355733478096754
       ]
     },
-    "sample_time_secs": 2349.237245857,
+    "sample_time_secs": 376.930264087,
     "thresholds": {
       "weighted_rms_limit": 1.5,
       "persistence_secs": 0.5

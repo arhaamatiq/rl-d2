@@ -1,0 +1,1065 @@
+Loaded image: rld2-g1:ci
+#1 [internal] load local bake definitions
+#1 reading from stdin 442B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.12kB done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/ros:foxy-ros-base
+#3 DONE 0.0s
+
+#4 [internal] load metadata for ghcr.io/astral-sh/uv:0.8.22
+#4 DONE 0.2s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 2B done
+#5 DONE 0.0s
+
+#6 FROM ghcr.io/astral-sh/uv:0.8.22@sha256:9874eb7afe5ca16c363fe80b294fe700e460df29a55532bbfea234a0f12eddb1
+#6 DONE 0.0s
+
+#7 [stage-0 1/9] FROM docker.io/library/ros:foxy-ros-base
+#7 DONE 0.0s
+
+#8 [internal] load build context
+#8 transferring context: 796B done
+#8 DONE 0.0s
+
+#9 [stage-0 4/9] COPY ros2 /tmp/ros2
+#9 CACHED
+
+#10 [stage-0 6/9] RUN uv python install 3.12     && uv venv /opt/plant --python 3.12     && uv pip install --python /opt/plant/bin/python --no-cache        "numpy>=1.26,<3" "mujoco>=3.3.2,<3.4" "onnxruntime>=1.22,<2"        "onnx>=1.17,<2" "pyyaml>=6,<7"
+#10 CACHED
+
+#11 [stage-0 3/9] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential cmake python3-pip python3-colcon-common-extensions     ros-foxy-rosidl-default-generators ros-foxy-rmw-fastrtps-cpp     && rm -rf /var/lib/apt/lists/*
+#11 CACHED
+
+#12 [stage-0 5/9] RUN source /opt/ros/foxy/setup.bash     && colcon build --packages-select him_safety_interfaces        --base-paths /tmp/ros2        --build-base /opt/him_safety/build        --install-base /opt/him_safety/install     && rm -rf /tmp/ros2
+#12 CACHED
+
+#13 [stage-0 8/9] RUN chmod +x /usr/local/bin/desktop_entry.sh
+#13 CACHED
+
+#14 [stage-0 7/9] COPY containers/sim/desktop_entry.sh /usr/local/bin/desktop_entry.sh
+#14 CACHED
+
+#15 [stage-0 2/9] COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /usr/local/bin/uv
+#15 CACHED
+
+#16 [stage-0 9/9] WORKDIR /workspace
+#16 CACHED
+
+#17 exporting to image
+#17 exporting layers done
+#17 writing image sha256:fec9ab8fa848f9190bc57629b8fde4a5f59e1e3085163c13cbfb4daaf7d13c98 done
+#17 naming to docker.io/library/g1-desktop-sim:local done
+#17 DONE 0.0s
+
+#18 resolving provenance for metadata file
+#18 DONE 0.0s
+ sim  Built
+Starting standing (Compose, loopback-only net, no eth0).
+ Container g1-desktop-sim-net-1  Creating
+ Container g1-desktop-sim-net-1  Created
+ Container g1-desktop-sim-sim-1  Creating
+ Container g1-desktop-sim-sim-1  Created
+ Container g1-desktop-sim-net-1  Starting
+ Container g1-desktop-sim-net-1  Started
+ Container g1-desktop-sim-sim-1  Starting
+ Container g1-desktop-sim-sim-1  Started
+ Container g1-desktop-sim-net-1  Running
+ Container g1-desktop-sim-sim-1  Running
+ Container g1-desktop-sim-submission-1  Recreate
+ Container g1-desktop-sim-submission-1  Recreated
+ Container g1-desktop-sim-submission-1  Starting
+ Container g1-desktop-sim-submission-1  Started
+container "d017220db064c055cccd034713e439da95b631f875e6409de36412d50c331cdc" exited with status code 0
+Report: /home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/standing/report.json
+{
+  "startup_balance_required": true,
+  "startup_phase": "running",
+  "startup_stable": true,
+  "handoff_ready": false,
+  "policy_handoff_at_secs": 2.0000000000000013,
+  "control_ready": true,
+  "version": 1,
+  "status": "within_limits",
+  "reason": null,
+  "detail": null,
+  "stop_time_seconds": null,
+  "stop": null,
+  "warnings": {
+    "left_ankle_pitch": {
+      "torque_target_clipping": {
+        "active": false,
+        "q_requested": 0.44599161100387574,
+        "q_commanded": 0.4092672346752264,
+        "requested_torque_nm": 32.968975053145975,
+        "command_budget_nm": 31.5,
+        "hard_limit_nm": 35,
+        "count": 2,
+        "max_correction_rad": 0.03672437632864933
+      }
+    },
+    "right_ankle_pitch": {
+      "limits": [
+        {
+          "reason": "joint_torque_limit",
+          "value": 39.622525352427076,
+          "limit": 35.0,
+          "units": "Nm",
+          "count": 4,
+          "torque_kind": "PD demand"
+        }
+      ],
+      "torque_target_clipping": {
+        "active": false,
+        "q_requested": 0.5236,
+        "q_commanded": 0.3446966819856982,
+        "requested_torque_nm": 38.656132720572074,
+        "command_budget_nm": 31.5,
+        "hard_limit_nm": 35,
+        "count": 4,
+        "max_correction_rad": 0.20306313381067692
+      }
+    }
+  },
+  "response_error_rad": {
+    "last": [
+      0.004444720634328325,
+      0.016932592001012804,
+      -0.01060481197687374,
+      0.061734926276037494,
+      -0.09448955224765093,
+      -0.024988751209889373,
+      0.0026558609552811974,
+      -0.016338175550401866,
+      0.01010967635325754,
+      0.06109507748111198,
+      -0.09611638801619526,
+      0.025290978257240398,
+      -3.0228184570430102e-06,
+      -0.0010407100759904342,
+      0.01161280107398688,
+      0.01600316842355784,
+      -0.020917437392869442,
+      -0.005815158875162402,
+      0.02130832490773449,
+      7.289908189577442e-05,
+      0.004852615952084412,
+      -0.0005534378139061451,
+      0.01591764894961009,
+      0.02117417718355641,
+      0.0059092797935776506,
+      0.02129279100550585,
+      -6.430646656479036e-05,
+      0.004851163876330711,
+      0.0005586223468852878
+    ],
+    "max_abs": 0.7961818971958123
+  },
+  "commands": 3001,
+  "steps": 3000,
+  "seconds": 60.00000000002736,
+  "lowstate": false,
+  "hardware_authorization": false,
+  "session_id": "sim-e98643c32f34",
+  "pose": "standing",
+  "scene": null,
+  "safety_checks": true,
+  "control_path": "submission",
+  "checks": {
+    "command_protocol": true,
+    "command_limits": true,
+    "profile_gains": true,
+    "response_error": false,
+    "response_error_diagnostic": true,
+    "motor_temperature": false,
+    "battery": false,
+    "observation_freshness": true,
+    "action_timeout": true,
+    "robot_state_timeout": true,
+    "loop_timeout": true,
+    "joint_speed": true,
+    "base_angular_speed": true,
+    "fall": true,
+    "finite_simulation": true,
+    "thrash_monitoring": true,
+    "thrash_enforcement": true
+  },
+  "fall_check": true,
+  "trace": "/output/trace.npz",
+  "motion": {
+    "start_position": [
+      0.0,
+      0.0,
+      0.79
+    ],
+    "final_position": [
+      4.253430118952687,
+      0.6173313589037837,
+      0.7633382260934475
+    ],
+    "max_forward_position": 4.2855147792576425,
+    "minimum_pelvis_height": 0.7482076071407099,
+    "fell": false,
+    "upright_at_end": true
+  },
+  "thrash": {
+    "mode": "enforce",
+    "event": null,
+    "metrics": {
+      "reason": null,
+      "joint_indices": [],
+      "weighted_rms": 1.4478076632538046e-06,
+      "weighted_energy": 2.096147029776442e-12,
+      "weighted_rms_limit": 1.5,
+      "persistence_elapsed_secs": 0.0,
+      "oscillatory_rms": [
+        1.3413740802694359e-06,
+        2.2838244648550097e-06,
+        9.840302229827202e-07,
+        2.667636383259873e-06,
+        1.7366928936869018e-06,
+        4.777997794029758e-07,
+        8.817875785372264e-07,
+        2.4163775417664776e-06,
+        1.0088050816362777e-06,
+        2.72389502552519e-06,
+        1.6126793320335578e-06,
+        4.0217064628981293e-07,
+        1.3121728082884052e-07,
+        3.603857272203141e-08,
+        2.516616936351021e-07,
+        1.622558228907305e-06,
+        5.173843113882882e-07,
+        6.610127877907253e-07,
+        3.387337106610703e-07,
+        1.3360238712253911e-06,
+        1.3554997547051516e-07,
+        4.3244197861715636e-07,
+        1.596650647406728e-06,
+        5.391677761859835e-07,
+        6.839639452519856e-07,
+        3.243301482135546e-07,
+        1.263330095576156e-06,
+        1.8067195041956982e-07,
+        4.551240233336621e-07
+      ],
+      "activity_rms": [
+        0.00011596415393355308,
+        0.0007522238652497827,
+        0.0006720020944881522,
+        5.3547916870941496e-05,
+        0.00016118767817160495,
+        2.3469753091496026e-05,
+        0.00021194779089960696,
+        0.0008133106240564374,
+        0.0005759908569783445,
+        6.052872919359984e-05,
+        0.00014877461528671745,
+        3.103871662194037e-05,
+        7.082716377177626e-05,
+        3.5770171295105356e-06,
+        0.00013207827661491643,
+        0.00012074188468041764,
+        0.0001778725174418738,
+        5.43618957584939e-05,
+        0.00020397675066532818,
+        0.00015121188389362195,
+        5.466312856764953e-05,
+        8.489511391303434e-06,
+        0.000129593140338318,
+        0.00013672692137693202,
+        4.466908053178117e-05,
+        0.00016525502285643878,
+        9.901327530762821e-05,
+        6.049460388705636e-05,
+        2.596419789203587e-05
+      ],
+      "joint_weights": [
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        2.0,
+        2.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        2.0,
+        2.0,
+        4.0,
+        4.0,
+        4.0,
+        3.0,
+        3.0,
+        3.0,
+        1.0,
+        0.25,
+        0.25,
+        0.25,
+        3.0,
+        3.0,
+        3.0,
+        1.0,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "energy_share": [
+        0.046714395187167315,
+        0.13541798647942715,
+        0.025140145383834175,
+        0.18475839218701307,
+        0.03915317350711824,
+        0.002963553721977302,
+        0.020187329130129574,
+        0.1515934690891894,
+        0.02642198445229897,
+        0.1926334236310591,
+        0.03376112848532444,
+        0.0020996246006981948,
+        0.00044702620008005506,
+        3.371988429581734e-05,
+        0.0016443154604044176,
+        0.05126403141819942,
+        0.005212411383559787,
+        0.008508086492103944,
+        0.0007447452777427576,
+        0.002896405499096584,
+        2.9814656779377137e-05,
+        0.00030344963475542174,
+        0.04964002327284188,
+        0.005660568239042532,
+        0.009109165467749744,
+        0.0006827560543450351,
+        0.0025897903719368787,
+        5.2967855909409045e-05,
+        0.0003361169759202731
+      ]
+    },
+    "sample_time_secs": 618.973713271,
+    "thresholds": {
+      "weighted_rms_limit": 1.5,
+      "persistence_secs": 0.5
+    },
+    "control_path": "submission"
+  },
+  "execution": "docker_ros",
+  "policy": null
+}
+Starting seated (Compose, loopback-only net, no eth0).
+ Container g1-desktop-sim-net-1  Creating
+ Container g1-desktop-sim-net-1  Created
+ Container g1-desktop-sim-sim-1  Creating
+ Container g1-desktop-sim-sim-1  Created
+ Container g1-desktop-sim-net-1  Starting
+ Container g1-desktop-sim-net-1  Started
+ Container g1-desktop-sim-sim-1  Starting
+ Container g1-desktop-sim-sim-1  Started
+ Container g1-desktop-sim-net-1  Running
+ Container g1-desktop-sim-sim-1  Running
+ Container g1-desktop-sim-submission-1  Recreate
+ Container g1-desktop-sim-submission-1  Recreated
+ Container g1-desktop-sim-submission-1  Starting
+ Container g1-desktop-sim-submission-1  Started
+container "229418bdd1d7e40722d198b0a94e44431306a59ff7480cf591635c6d7bc85d83" exited with status code 2
+Report: /home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/seated/report.json
+{
+  "startup_balance_required": true,
+  "startup_phase": "waiting",
+  "startup_stable": false,
+  "handoff_ready": false,
+  "policy_handoff_at_secs": null,
+  "control_ready": false,
+  "version": 1,
+  "status": "no_command",
+  "reason": null,
+  "detail": null,
+  "stop_time_seconds": null,
+  "stop": null,
+  "warnings": {},
+  "response_error_rad": {
+    "last": null,
+    "max_abs": 0.0
+  },
+  "commands": 0,
+  "steps": 0,
+  "seconds": 0.0,
+  "lowstate": false,
+  "hardware_authorization": false,
+  "session_id": "sim-ddc3cbd6a08c",
+  "pose": "seated",
+  "scene": null,
+  "safety_checks": true,
+  "control_path": "submission",
+  "checks": {
+    "command_protocol": true,
+    "command_limits": true,
+    "profile_gains": true,
+    "response_error": false,
+    "response_error_diagnostic": true,
+    "motor_temperature": false,
+    "battery": false,
+    "observation_freshness": true,
+    "action_timeout": true,
+    "robot_state_timeout": true,
+    "loop_timeout": true,
+    "joint_speed": true,
+    "base_angular_speed": true,
+    "fall": false,
+    "finite_simulation": true,
+    "thrash_monitoring": true,
+    "thrash_enforcement": true
+  },
+  "fall_check": false,
+  "trace": "/output/trace.npz",
+  "motion": {
+    "start_position": [
+      0.0,
+      0.0,
+      0.3054149763819782
+    ],
+    "final_position": [
+      0.0,
+      0.0,
+      0.3054149763819782
+    ],
+    "max_forward_position": 0.0,
+    "minimum_pelvis_height": 0.3054149763819782,
+    "fell": false,
+    "upright_at_end": true
+  },
+  "thrash": {
+    "mode": "enforce",
+    "event": null,
+    "metrics": {},
+    "sample_time_secs": null,
+    "thresholds": {
+      "weighted_rms_limit": 1.5,
+      "persistence_secs": 0.5
+    },
+    "control_path": "submission"
+  },
+  "execution": "docker_ros",
+  "policy": null
+}
+Starting supine (Compose, loopback-only net, no eth0).
+ Container g1-desktop-sim-net-1  Creating
+ Container g1-desktop-sim-net-1  Created
+ Container g1-desktop-sim-sim-1  Creating
+ Container g1-desktop-sim-sim-1  Created
+ Container g1-desktop-sim-net-1  Starting
+ Container g1-desktop-sim-net-1  Started
+ Container g1-desktop-sim-sim-1  Starting
+ Container g1-desktop-sim-sim-1  Started
+ Container g1-desktop-sim-net-1  Running
+ Container g1-desktop-sim-sim-1  Running
+ Container g1-desktop-sim-submission-1  Recreate
+ Container g1-desktop-sim-submission-1  Recreated
+ Container g1-desktop-sim-submission-1  Starting
+ Container g1-desktop-sim-submission-1  Started
+container "7c4e6599d7f024fe636e3ae88aba3ca80208b35071ee8c52e04e70a31844b45f" exited with status code 2
+Report: /home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/supine/report.json
+{
+  "startup_balance_required": true,
+  "startup_phase": "waiting",
+  "startup_stable": false,
+  "handoff_ready": false,
+  "policy_handoff_at_secs": null,
+  "control_ready": false,
+  "version": 1,
+  "status": "no_command",
+  "reason": null,
+  "detail": null,
+  "stop_time_seconds": null,
+  "stop": null,
+  "warnings": {},
+  "response_error_rad": {
+    "last": null,
+    "max_abs": 0.0
+  },
+  "commands": 0,
+  "steps": 0,
+  "seconds": 0.0,
+  "lowstate": false,
+  "hardware_authorization": false,
+  "session_id": "sim-87e046d81ed5",
+  "pose": "supine",
+  "scene": null,
+  "safety_checks": true,
+  "control_path": "submission",
+  "checks": {
+    "command_protocol": true,
+    "command_limits": true,
+    "profile_gains": true,
+    "response_error": false,
+    "response_error_diagnostic": true,
+    "motor_temperature": false,
+    "battery": false,
+    "observation_freshness": true,
+    "action_timeout": true,
+    "robot_state_timeout": true,
+    "loop_timeout": true,
+    "joint_speed": true,
+    "base_angular_speed": true,
+    "fall": false,
+    "finite_simulation": true,
+    "thrash_monitoring": true,
+    "thrash_enforcement": true
+  },
+  "fall_check": false,
+  "trace": "/output/trace.npz",
+  "motion": {
+    "start_position": [
+      0.0,
+      0.0,
+      0.07357411861845639
+    ],
+    "final_position": [
+      0.0,
+      0.0,
+      0.07357411861845639
+    ],
+    "max_forward_position": 0.0,
+    "minimum_pelvis_height": 0.07357411861845639,
+    "fell": false,
+    "upright_at_end": false
+  },
+  "thrash": {
+    "mode": "enforce",
+    "event": null,
+    "metrics": {},
+    "sample_time_secs": null,
+    "thresholds": {
+      "weighted_rms_limit": 1.5,
+      "persistence_secs": 0.5
+    },
+    "control_path": "submission"
+  },
+  "execution": "docker_ros",
+  "policy": null
+}
+Starting prone (Compose, loopback-only net, no eth0).
+ Container g1-desktop-sim-net-1  Creating
+ Container g1-desktop-sim-net-1  Created
+ Container g1-desktop-sim-sim-1  Creating
+ Container g1-desktop-sim-sim-1  Created
+ Container g1-desktop-sim-net-1  Starting
+ Container g1-desktop-sim-net-1  Started
+ Container g1-desktop-sim-sim-1  Starting
+ Container g1-desktop-sim-sim-1  Started
+ Container g1-desktop-sim-net-1  Running
+ Container g1-desktop-sim-sim-1  Running
+ Container g1-desktop-sim-submission-1  Recreate
+ Container g1-desktop-sim-submission-1  Recreated
+ Container g1-desktop-sim-submission-1  Starting
+ Container g1-desktop-sim-submission-1  Started
+container "768572e67953df6081837313f0c1e72445a2ca79352562b21c26d82ae703fc96" exited with status code 2
+Report: /home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/prone/report.json
+{
+  "startup_balance_required": true,
+  "startup_phase": "waiting",
+  "startup_stable": false,
+  "handoff_ready": false,
+  "policy_handoff_at_secs": null,
+  "control_ready": false,
+  "version": 1,
+  "status": "no_command",
+  "reason": null,
+  "detail": null,
+  "stop_time_seconds": null,
+  "stop": null,
+  "warnings": {},
+  "response_error_rad": {
+    "last": null,
+    "max_abs": 0.0
+  },
+  "commands": 0,
+  "steps": 0,
+  "seconds": 0.0,
+  "lowstate": false,
+  "hardware_authorization": false,
+  "session_id": "sim-c333d015aa38",
+  "pose": "prone",
+  "scene": null,
+  "safety_checks": true,
+  "control_path": "submission",
+  "checks": {
+    "command_protocol": true,
+    "command_limits": true,
+    "profile_gains": true,
+    "response_error": false,
+    "response_error_diagnostic": true,
+    "motor_temperature": false,
+    "battery": false,
+    "observation_freshness": true,
+    "action_timeout": true,
+    "robot_state_timeout": true,
+    "loop_timeout": true,
+    "joint_speed": true,
+    "base_angular_speed": true,
+    "fall": false,
+    "finite_simulation": true,
+    "thrash_monitoring": true,
+    "thrash_enforcement": true
+  },
+  "fall_check": false,
+  "trace": "/output/trace.npz",
+  "motion": {
+    "start_position": [
+      0.0,
+      0.0,
+      0.1409976690951117
+    ],
+    "final_position": [
+      0.0,
+      0.0,
+      0.1409976690951117
+    ],
+    "max_forward_position": 0.0,
+    "minimum_pelvis_height": 0.1409976690951117,
+    "fell": false,
+    "upright_at_end": false
+  },
+  "thrash": {
+    "mode": "enforce",
+    "event": null,
+    "metrics": {},
+    "sample_time_secs": null,
+    "thresholds": {
+      "weighted_rms_limit": 1.5,
+      "persistence_secs": 0.5
+    },
+    "control_path": "submission"
+  },
+  "execution": "docker_ros",
+  "policy": null
+}
+Starting left_side (Compose, loopback-only net, no eth0).
+ Container g1-desktop-sim-net-1  Creating
+ Container g1-desktop-sim-net-1  Created
+ Container g1-desktop-sim-sim-1  Creating
+ Container g1-desktop-sim-sim-1  Created
+ Container g1-desktop-sim-net-1  Starting
+ Container g1-desktop-sim-net-1  Started
+ Container g1-desktop-sim-sim-1  Starting
+ Container g1-desktop-sim-sim-1  Started
+ Container g1-desktop-sim-net-1  Running
+ Container g1-desktop-sim-sim-1  Running
+ Container g1-desktop-sim-submission-1  Recreate
+ Container g1-desktop-sim-submission-1  Recreated
+ Container g1-desktop-sim-submission-1  Starting
+ Container g1-desktop-sim-submission-1  Started
+container "9f702786ac6b38a121ed551f00cb9b10fe6f4287f499f90cc2192683da5c3d35" exited with status code 2
+Report: /home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/left_side/report.json
+{
+  "startup_balance_required": true,
+  "startup_phase": "waiting",
+  "startup_stable": false,
+  "handoff_ready": false,
+  "policy_handoff_at_secs": null,
+  "control_ready": false,
+  "version": 1,
+  "status": "no_command",
+  "reason": null,
+  "detail": null,
+  "stop_time_seconds": null,
+  "stop": null,
+  "warnings": {},
+  "response_error_rad": {
+    "last": null,
+    "max_abs": 0.0
+  },
+  "commands": 0,
+  "steps": 0,
+  "seconds": 0.0,
+  "lowstate": false,
+  "hardware_authorization": false,
+  "session_id": "sim-bf8c5667467a",
+  "pose": "left_side",
+  "scene": null,
+  "safety_checks": true,
+  "control_path": "submission",
+  "checks": {
+    "command_protocol": true,
+    "command_limits": true,
+    "profile_gains": true,
+    "response_error": false,
+    "response_error_diagnostic": true,
+    "motor_temperature": false,
+    "battery": false,
+    "observation_freshness": true,
+    "action_timeout": true,
+    "robot_state_timeout": true,
+    "loop_timeout": true,
+    "joint_speed": true,
+    "base_angular_speed": true,
+    "fall": false,
+    "finite_simulation": true,
+    "thrash_monitoring": true,
+    "thrash_enforcement": true
+  },
+  "fall_check": false,
+  "trace": "/output/trace.npz",
+  "motion": {
+    "start_position": [
+      0.0,
+      0.0,
+      0.27951724889680357
+    ],
+    "final_position": [
+      0.0,
+      0.0,
+      0.27951724889680357
+    ],
+    "max_forward_position": 0.0,
+    "minimum_pelvis_height": 0.27951724889680357,
+    "fell": false,
+    "upright_at_end": false
+  },
+  "thrash": {
+    "mode": "enforce",
+    "event": null,
+    "metrics": {},
+    "sample_time_secs": null,
+    "thresholds": {
+      "weighted_rms_limit": 1.5,
+      "persistence_secs": 0.5
+    },
+    "control_path": "submission"
+  },
+  "execution": "docker_ros",
+  "policy": null
+}
+Starting right_side (Compose, loopback-only net, no eth0).
+ Container g1-desktop-sim-net-1  Creating
+ Container g1-desktop-sim-net-1  Created
+ Container g1-desktop-sim-sim-1  Creating
+ Container g1-desktop-sim-sim-1  Created
+ Container g1-desktop-sim-net-1  Starting
+ Container g1-desktop-sim-net-1  Started
+ Container g1-desktop-sim-sim-1  Starting
+ Container g1-desktop-sim-sim-1  Started
+ Container g1-desktop-sim-net-1  Running
+ Container g1-desktop-sim-sim-1  Running
+ Container g1-desktop-sim-submission-1  Recreate
+ Container g1-desktop-sim-submission-1  Recreated
+ Container g1-desktop-sim-submission-1  Starting
+ Container g1-desktop-sim-submission-1  Started
+container "567f3dced3e35f0f1a955b9c9cf9fc0ee5325686a6b24e1d8e575ee9026dfdc4" exited with status code 2
+Report: /home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/right_side/report.json
+{
+  "startup_balance_required": true,
+  "startup_phase": "waiting",
+  "startup_stable": false,
+  "handoff_ready": false,
+  "policy_handoff_at_secs": null,
+  "control_ready": false,
+  "version": 1,
+  "status": "no_command",
+  "reason": null,
+  "detail": null,
+  "stop_time_seconds": null,
+  "stop": null,
+  "warnings": {},
+  "response_error_rad": {
+    "last": null,
+    "max_abs": 0.0
+  },
+  "commands": 0,
+  "steps": 0,
+  "seconds": 0.0,
+  "lowstate": false,
+  "hardware_authorization": false,
+  "session_id": "sim-30e96f10a3db",
+  "pose": "right_side",
+  "scene": null,
+  "safety_checks": true,
+  "control_path": "submission",
+  "checks": {
+    "command_protocol": true,
+    "command_limits": true,
+    "profile_gains": true,
+    "response_error": false,
+    "response_error_diagnostic": true,
+    "motor_temperature": false,
+    "battery": false,
+    "observation_freshness": true,
+    "action_timeout": true,
+    "robot_state_timeout": true,
+    "loop_timeout": true,
+    "joint_speed": true,
+    "base_angular_speed": true,
+    "fall": false,
+    "finite_simulation": true,
+    "thrash_monitoring": true,
+    "thrash_enforcement": true
+  },
+  "fall_check": false,
+  "trace": "/output/trace.npz",
+  "motion": {
+    "start_position": [
+      0.0,
+      0.0,
+      0.27950724889680356
+    ],
+    "final_position": [
+      0.0,
+      0.0,
+      0.27950724889680356
+    ],
+    "max_forward_position": 0.0,
+    "minimum_pelvis_height": 0.27950724889680356,
+    "fell": false,
+    "upright_at_end": false
+  },
+  "thrash": {
+    "mode": "enforce",
+    "event": null,
+    "metrics": {},
+    "sample_time_secs": null,
+    "thresholds": {
+      "weighted_rms_limit": 1.5,
+      "persistence_secs": 0.5
+    },
+    "control_path": "submission"
+  },
+  "execution": "docker_ros",
+  "policy": null
+}
+{
+  "version": 1,
+  "status": "error",
+  "safety_checks": true,
+  "scene": null,
+  "poses": [
+    {
+      "pose": "standing",
+      "status": "within_limits",
+      "reason": null,
+      "fall_check": true,
+      "safety_checks": true,
+      "control_path": "submission",
+      "checks": {
+        "command_protocol": true,
+        "command_limits": true,
+        "profile_gains": true,
+        "response_error": false,
+        "response_error_diagnostic": true,
+        "motor_temperature": false,
+        "battery": false,
+        "observation_freshness": true,
+        "action_timeout": true,
+        "robot_state_timeout": true,
+        "loop_timeout": true,
+        "joint_speed": true,
+        "base_angular_speed": true,
+        "fall": true,
+        "finite_simulation": true,
+        "thrash_monitoring": true,
+        "thrash_enforcement": true
+      },
+      "scene": null,
+      "commands": 3001,
+      "policy": null,
+      "execution": "docker_ros",
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/standing/report.json"
+    },
+    {
+      "pose": "seated",
+      "status": "no_command",
+      "reason": null,
+      "fall_check": false,
+      "safety_checks": true,
+      "control_path": "submission",
+      "checks": {
+        "command_protocol": true,
+        "command_limits": true,
+        "profile_gains": true,
+        "response_error": false,
+        "response_error_diagnostic": true,
+        "motor_temperature": false,
+        "battery": false,
+        "observation_freshness": true,
+        "action_timeout": true,
+        "robot_state_timeout": true,
+        "loop_timeout": true,
+        "joint_speed": true,
+        "base_angular_speed": true,
+        "fall": false,
+        "finite_simulation": true,
+        "thrash_monitoring": true,
+        "thrash_enforcement": true
+      },
+      "scene": null,
+      "commands": 0,
+      "policy": null,
+      "execution": "docker_ros",
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/seated/report.json"
+    },
+    {
+      "pose": "supine",
+      "status": "no_command",
+      "reason": null,
+      "fall_check": false,
+      "safety_checks": true,
+      "control_path": "submission",
+      "checks": {
+        "command_protocol": true,
+        "command_limits": true,
+        "profile_gains": true,
+        "response_error": false,
+        "response_error_diagnostic": true,
+        "motor_temperature": false,
+        "battery": false,
+        "observation_freshness": true,
+        "action_timeout": true,
+        "robot_state_timeout": true,
+        "loop_timeout": true,
+        "joint_speed": true,
+        "base_angular_speed": true,
+        "fall": false,
+        "finite_simulation": true,
+        "thrash_monitoring": true,
+        "thrash_enforcement": true
+      },
+      "scene": null,
+      "commands": 0,
+      "policy": null,
+      "execution": "docker_ros",
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/supine/report.json"
+    },
+    {
+      "pose": "prone",
+      "status": "no_command",
+      "reason": null,
+      "fall_check": false,
+      "safety_checks": true,
+      "control_path": "submission",
+      "checks": {
+        "command_protocol": true,
+        "command_limits": true,
+        "profile_gains": true,
+        "response_error": false,
+        "response_error_diagnostic": true,
+        "motor_temperature": false,
+        "battery": false,
+        "observation_freshness": true,
+        "action_timeout": true,
+        "robot_state_timeout": true,
+        "loop_timeout": true,
+        "joint_speed": true,
+        "base_angular_speed": true,
+        "fall": false,
+        "finite_simulation": true,
+        "thrash_monitoring": true,
+        "thrash_enforcement": true
+      },
+      "scene": null,
+      "commands": 0,
+      "policy": null,
+      "execution": "docker_ros",
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/prone/report.json"
+    },
+    {
+      "pose": "left_side",
+      "status": "no_command",
+      "reason": null,
+      "fall_check": false,
+      "safety_checks": true,
+      "control_path": "submission",
+      "checks": {
+        "command_protocol": true,
+        "command_limits": true,
+        "profile_gains": true,
+        "response_error": false,
+        "response_error_diagnostic": true,
+        "motor_temperature": false,
+        "battery": false,
+        "observation_freshness": true,
+        "action_timeout": true,
+        "robot_state_timeout": true,
+        "loop_timeout": true,
+        "joint_speed": true,
+        "base_angular_speed": true,
+        "fall": false,
+        "finite_simulation": true,
+        "thrash_monitoring": true,
+        "thrash_enforcement": true
+      },
+      "scene": null,
+      "commands": 0,
+      "policy": null,
+      "execution": "docker_ros",
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/left_side/report.json"
+    },
+    {
+      "pose": "right_side",
+      "status": "no_command",
+      "reason": null,
+      "fall_check": false,
+      "safety_checks": true,
+      "control_path": "submission",
+      "checks": {
+        "command_protocol": true,
+        "command_limits": true,
+        "profile_gains": true,
+        "response_error": false,
+        "response_error_diagnostic": true,
+        "motor_temperature": false,
+        "battery": false,
+        "observation_freshness": true,
+        "action_timeout": true,
+        "robot_state_timeout": true,
+        "loop_timeout": true,
+        "joint_speed": true,
+        "base_angular_speed": true,
+        "fall": false,
+        "finite_simulation": true,
+        "thrash_monitoring": true,
+        "thrash_enforcement": true
+      },
+      "scene": null,
+      "commands": 0,
+      "policy": null,
+      "execution": "docker_ros",
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/right_side/report.json"
+    }
+  ],
+  "hardware_authorization": false
+}
+{
+  "status": "review_required",
+  "hardware_authorization": false,
+  "reports": [
+    {
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/standing/report.json",
+      "problem": null
+    },
+    {
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/seated/report.json",
+      "problem": "Review the recorded violation or runtime error."
+    },
+    {
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/supine/report.json",
+      "problem": "Review the recorded violation or runtime error."
+    },
+    {
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/prone/report.json",
+      "problem": "Review the recorded violation or runtime error."
+    },
+    {
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/left_side/report.json",
+      "problem": "Review the recorded violation or runtime error."
+    },
+    {
+      "report": "/home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals/poses/right_side/report.json",
+      "problem": "Review the recorded violation or runtime error."
+    }
+  ]
+}

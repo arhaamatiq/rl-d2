@@ -4,7 +4,7 @@
   "reports": [
     {
       "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json",
-      "problem": "Review the recorded violation or runtime error."
+      "problem": null
     },
     {
       "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/seated/report.json",

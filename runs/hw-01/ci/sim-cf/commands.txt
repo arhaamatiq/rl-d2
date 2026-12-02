@@ -1,5 +1,5 @@
 kit: g1-builder-kit sha256 of zip 42b235a847bd89ff2ce63bbc56ff6c157e9fb2617abe72cb4d2fff7f2038222c
-archive: /home/runner/work/rl-d2/rl-d2/out/ci/submission.tar sha256 4fa458ec2b9eded26b1ca22c9701b3641780141fc10d336c65791133197f667e
+archive: /home/runner/work/rl-d2/rl-d2/out/ci/submission.tar sha256 8c81ff4e7f974562046c0fc8406a177566e57a2072d68062e727ea4a8815a06e
 host: Linux 7.0.0-1020-azure aarch64; docker 28.0.4 linux/arm64
-[2026-12-02T10:43:57Z] bash sim.sh --seconds 60 --counterfactuals --output /home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals
+[2026-12-02T14:24:29Z] bash sim.sh --seconds 60 --counterfactuals --output /home/runner/work/rl-d2/rl-d2/out/ci/sim-cf/run-01/counterfactuals
   exit=2 review_required

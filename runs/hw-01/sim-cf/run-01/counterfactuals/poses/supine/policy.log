@@ -1,3 +1,2 @@
 submission-1  | [rld2] controller up: policy 882e8cecf5b9 (runs/hw-01/training/hw_v3_s0/checkpoints/policy_0058.pt), schedule 'run1', 98-d observation, heading hold on
-submission-1  | [rld2] abort from mujoco_sim: loop_progress. Publishing stopped. last state None ms ago, last command None ms ago, largest state gap this session 0.0 ms
-submission-1  | [rld2] {"command": [0.0, 0.0, 0.0], "command_to_policy": [0.0, 0.0, 0.0], "commands": 0, "decimation": 1, "handoff": false, "handoff_from_flag": false, "heading_error": 0.0, "heading_error_max": 0.0, "heading_hold": true, "infer_ms_max": null, "infer_ms_mean": null, "max_abs_action": 0.0, "mode": "PREARM", "reason": null, "schedule": "run1", "state_gap_session_max_ms": 0.0, "state_period_max_ms": null, "state_period_ms": null, "steps": 0}
+submission-1  | [rld2] not arming: robot is not standing still (tilt 1.57 rad)

@@ -1,0 +1,13 @@
+{
+ "tag": "rld2-g1:ci",
+ "platform": "linux/arm64",
+ "entrypoint": [
+  "/bin/bash",
+  "/submission/entrypoint.sh"
+ ],
+ "image_id": "sha256:597255bc34391cb34143d4f10d381ae074e7fcbce149c960af02657eb58722b0",
+ "submission_tar_sha256": "4fa458ec2b9eded26b1ca22c9701b3641780141fc10d336c65791133197f667e",
+ "submission_tar_bytes": 696460288,
+ "repository_commit": "7fec22ad12976ee1943cbf6213cd972f61ffeb0a",
+ "policy_sha256": "882e8cecf5b915813588dc5bcf05bb153689d3e09c0c5708cf2754d4d7c048e3"
+}

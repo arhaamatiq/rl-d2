@@ -1,0 +1,13 @@
+{
+ "tag": "rld2-g1:hw-01",
+ "platform": "linux/arm64",
+ "entrypoint": [
+  "/bin/bash",
+  "/submission/entrypoint.sh"
+ ],
+ "image_id": "sha256:f0ee8af5c8e834fd52bd35bec11cb286b4b1174c399344e3ad801b9d17cb7d04",
+ "submission_tar_sha256": "da39aaaa30e1c65419a78546bd8c8df7e7f88217489bbd77d45282451e6542f1",
+ "submission_tar_bytes": 231945728,
+ "repository_commit": "7fec22ad12976ee1943cbf6213cd972f61ffeb0a",
+ "policy_sha256": "882e8cecf5b915813588dc5bcf05bb153689d3e09c0c5708cf2754d4d7c048e3"
+}
