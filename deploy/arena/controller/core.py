@@ -1,0 +1,356 @@
+"""RL-D2 walking controller for the HIM Arena G1 safety interface: the part with no ROS in it.
+
+One call per control tick: measured state in, a full 29-joint command (or nothing) out.
+Everything that decides what the robot does lives here, so the same code runs in
+the ROS node inside the submission image, in unit tests, and in the in-process
+replica of Arena's checker (``deploy/arena/harness``).
+
+Runs on Python 3.8 with only NumPy (the ROS 2 Foxy base image), so no newer syntax.
+
+Behaviour
+  PREARM  Nothing is sent. The controller asks to arm only after the robot has been
+          upright, in a standing leg configuration and still for ``gate_hold_s``.
+          A robot that starts seated or lying down is never armed.
+  ACTIVE  The policy runs every tick. Until the host reports that it has handed
+          over control the commanded velocity is zero, so the handoff blends from
+          the host's stand into the policy's own stand. From the handoff on, the
+          command follows the schedule: stand, walk, turn, stand.
+  SAFE    Latched. Entered on a tilt past ``tilt_limit`` or non-finite input. Every
+          joint target follows the measured joint angle with zero target velocity,
+          which under the host's gains is pure damping: no policy output, no
+          fighting a fall. Left only by restarting the container.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import time
+
+import numpy as np
+
+PREARM, ACTIVE, SAFE = "PREARM", "ACTIVE", "SAFE"
+
+# Standing-configuration gate: leg joints must be inside these bands (rad) to arm.
+# Wide enough for straight legs, the host's balance stance and a mild crouch;
+# narrow enough to reject a seated robot (hip pitch about -1.45).
+_GATE_BANDS = {
+  "hip_pitch": (-0.8, 0.5),
+  "hip_roll": (-0.4, 0.4),
+  "hip_yaw": (-0.4, 0.4),
+  "knee": (-0.1, 1.0),
+  "ankle_pitch": (-0.75, 0.45),
+  "ankle_roll": (-0.3, 0.3),
+  "waist": (-0.4, 0.4),
+}
+
+SCHEDULES = {
+  # (seconds, vx m/s, vy m/s, wz rad/s). After the last row the robot stands.
+  "run1": (
+    (10.0, 0.0, 0.0, 0.0),
+    (5.0, 0.3, 0.0, 0.0),
+    (4.0, 0.5, 0.0, 0.0),
+    (3.0, 0.0, 0.0, 0.0),
+    (6.0, 0.0, 0.0, 0.4),
+    (3.0, 0.0, 0.0, 0.0),
+    (6.0, 0.0, 0.0, -0.4),
+  ),
+  "stand": ((10.0, 0.0, 0.0, 0.0),),
+  "walk_short": ((10.0, 0.0, 0.0, 0.0), (4.0, 0.3, 0.0, 0.0)),
+  "turn_only": (
+    (10.0, 0.0, 0.0, 0.0),
+    (6.0, 0.0, 0.0, 0.4),
+    (3.0, 0.0, 0.0, 0.0),
+    (6.0, 0.0, 0.0, -0.4),
+  ),
+}
+DEFAULT_SCHEDULE = "run1"
+
+
+def schedule_duration(name):
+  return sum(row[0] for row in SCHEDULES[name])
+
+
+def projected_gravity(quat_wxyz):
+  """Unit gravity in the body frame from a w, x, y, z quaternion. Upright is (0, 0, -1)."""
+  w, x, y, z = (float(v) for v in quat_wxyz)
+  n = math.sqrt(w * w + x * x + y * y + z * z)
+  w, x, y, z = w / n, x / n, y / n, z / n
+  return np.array(
+    [-2.0 * (x * z - w * y), -2.0 * (y * z + w * x), -(1.0 - 2.0 * (x * x + y * y))],
+    dtype=np.float64,
+  )
+
+
+def tilt_from_gravity(gravity):
+  return math.acos(max(-1.0, min(1.0, -float(gravity[2]))))
+
+
+class Policy(object):
+  """obs -> (obs - mean) / denom -> [Linear, ELU]* -> Linear. Float32 NumPy."""
+
+  def __init__(self, bundle_dir):
+    with open(os.path.join(bundle_dir, "policy.json")) as f:
+      self.meta = json.load(f)
+    data = np.load(os.path.join(bundle_dir, "policy.npz"))
+    self.mean = data["obs_mean"].astype(np.float32)
+    self.denom = data["obs_denom"].astype(np.float32)
+    n = int(self.meta["num_layers"])
+    self.weights = [data["w%d" % i].astype(np.float32) for i in range(n)]
+    self.biases = [data["b%d" % i].astype(np.float32) for i in range(n)]
+    if self.meta["activation"] != "elu":
+      raise ValueError("unsupported activation: %s" % self.meta["activation"])
+    spec = self.meta["spec"]
+    if self.weights[0].shape[1] != int(spec["obs_dim"]) or self.mean.shape[0] != int(spec["obs_dim"]):
+      raise ValueError("policy input width does not match the bundle spec")
+    if self.weights[-1].shape[0] != len(spec["joint_names"]):
+      raise ValueError("policy output width does not match the joint count")
+
+  def __call__(self, obs):
+    x = (obs.astype(np.float32) - self.mean) / self.denom
+    last = len(self.weights) - 1
+    for i in range(len(self.weights)):
+      x = self.weights[i].dot(x) + self.biases[i]
+      if i < last:
+        x = np.where(x > 0.0, x, np.expm1(np.minimum(x, 0.0)))
+    return x
+
+
+class ControllerCore(object):
+  def __init__(self, bundle_dir, schedule=DEFAULT_SCHEDULE, log=None, clock=None):
+    self.policy = Policy(bundle_dir)
+    spec = self.policy.meta["spec"]
+    self.joint_names = list(spec["joint_names"])
+    self.n = len(self.joint_names)
+    self.default_pose = np.asarray(spec["default_pose"], dtype=np.float64)
+    self.action_scale = np.asarray(spec["action_scale"], dtype=np.float64)
+    self.kp = [float(v) for v in spec["kp"]]
+    self.kd = [float(v) for v in spec["kd"]]
+    soft = np.asarray(spec["soft_position_limits"], dtype=np.float64)
+    self.q_low, self.q_high = soft[:, 0], soft[:, 1]
+    self.dt = float(spec["control_dt"])
+    self.period = float(spec["gait_period"])
+    self.deadband = float(spec["command_deadband"])
+    self.obs_dim = int(spec["obs_dim"])
+    self.layout = [(str(name), int(width)) for name, width in spec["obs_layout"]]
+
+    if schedule not in SCHEDULES:
+      raise ValueError("unknown schedule %r; known: %s" % (schedule, sorted(SCHEDULES)))
+    self.schedule_name = schedule
+    self.schedule = SCHEDULES[schedule]
+
+    self._log = log or (lambda text: print(text, flush=True))
+    self._clock = clock or time.monotonic
+
+    # Tunables. Not learned; chosen conservatively and exercised by the harness.
+    self.gate_tilt = 0.35  # rad. Arm only if the pelvis is within 20 degrees of upright.
+    self.gate_gyro = 1.0  # rad/s. Arm only if the base is nearly still.
+    self.gate_hold_s = 0.3  # The gate must hold this long without interruption.
+    self.tilt_limit = 0.8  # rad. Past 46 degrees the policy is switched off for good.
+    self.action_clip = 8.0  # Raw action clamp, far outside anything a healthy policy emits.
+    self.cmd_accel = (0.6, 0.6, 1.2)  # m/s^2, m/s^2, rad/s^2 slew limit on the command.
+    self.min_period = 0.018  # s. Never run the policy faster than about 50 Hz.
+    self.assume_control_s = 8.0  # Start the schedule if the host never reports handoff.
+
+    self.gate_index = []
+    for i, name in enumerate(self.joint_names[:15]):
+      for key, band in _GATE_BANDS.items():
+        if key in name:
+          self.gate_index.append((i, band[0], band[1], name))
+          break
+
+    self.mode = PREARM
+    self.reason = None
+    self.gate_since = None
+    self.gate_block = None
+    self.arm_time = None
+    self.handoff_time = None
+    self.handoff_seen_flag = False
+    self.saw_control_key = False
+    self.last_act_time = None
+    self.clock_s = 0.0  # gait clock, seconds since the policy started
+    self.steps = 0
+    self.last_action = np.zeros(self.n, dtype=np.float64)
+    self.command = np.zeros(3, dtype=np.float64)
+    self.infer_ms = []
+    self.max_abs_action = 0.0
+    self.last_status = None
+
+  # ---- helpers ----------------------------------------------------------------------
+  def _standing(self, q, tilt, gyro):
+    """None when the robot looks like it is standing, else a short reason."""
+    if tilt > self.gate_tilt:
+      return "tilt %.2f rad" % tilt
+    speed = float(np.linalg.norm(gyro))
+    if speed > self.gate_gyro:
+      return "base turning %.2f rad/s" % speed
+    for i, low, high, name in self.gate_index:
+      if not low <= q[i] <= high:
+        return "%s at %.2f rad" % (name, q[i])
+    return None
+
+  def _target_command(self, now):
+    if self.handoff_time is None:
+      return np.zeros(3)
+    t = now - self.handoff_time
+    for seconds, vx, vy, wz in self.schedule:
+      if t < seconds:
+        return np.array([vx, vy, wz], dtype=np.float64)
+      t -= seconds
+    return np.zeros(3)
+
+  def _slew(self, target, dt):
+    for k in range(3):
+      step = self.cmd_accel[k] * dt
+      self.command[k] += max(-step, min(step, target[k] - self.command[k]))
+
+  def _observation(self, q, dq, gyro, gravity):
+    cmd = self.command.copy()
+    moving = (math.hypot(cmd[0], cmd[1]) + abs(cmd[2])) > self.deadband
+    if not moving:
+      cmd[:] = 0.0
+      phase = (0.0, 0.0)
+    else:
+      angle = 2.0 * math.pi * ((self.clock_s % self.period) / self.period)
+      phase = (math.sin(angle), math.cos(angle))
+    parts = {
+      "base_ang_vel": gyro,
+      "projected_gravity": gravity,
+      "command": cmd,
+      "phase": phase,
+      "joint_pos": q - self.default_pose,
+      "joint_vel": dq,
+      "actions": self.last_action,
+    }
+    obs = np.concatenate([np.asarray(parts[name], dtype=np.float64) for name, _ in self.layout])
+    if obs.shape[0] != self.obs_dim:
+      raise ValueError("observation width %d, expected %d" % (obs.shape[0], self.obs_dim))
+    return obs
+
+  def _frame(self, targets):
+    return {
+      "q": [float(v) for v in targets],
+      "dq": [0.0] * self.n,
+      "kp": list(self.kp),
+      "kd": list(self.kd),
+      "tau": [0.0] * self.n,
+    }
+
+  def _enter_safe(self, reason):
+    if self.mode != SAFE:
+      self.mode = SAFE
+      self.reason = reason
+      self._log("[rld2] SAFE HOLD (latched): %s. Policy off, joints damped." % reason)
+
+  # ---- one control tick -------------------------------------------------------------
+  def wants_arm(self):
+    return self.mode == PREARM and self.gate_since is not None and (
+      self._clock() - self.gate_since >= self.gate_hold_s
+    )
+
+  def armed(self):
+    """Call once the session is open; the next tick starts publishing."""
+    self.mode = ACTIVE
+    self.arm_time = self._clock()
+    self._log("[rld2] armed: robot is standing; policy running with a zero command until handoff")
+
+  def step(self, state):
+    """Return a command frame for this state, or None to send nothing this tick."""
+    now = self._clock()
+    try:
+      q = np.asarray(state["q"], dtype=np.float64)
+      dq = np.asarray(state["dq"], dtype=np.float64)
+      quat = np.asarray(state["quat"], dtype=np.float64)
+      gyro = np.asarray(state["gyro"], dtype=np.float64)
+    except (KeyError, TypeError, ValueError):
+      self._enter_safe("state message without q, dq, quat or gyro")
+      return None
+    finite = (
+      q.shape == (self.n,)
+      and dq.shape == (self.n,)
+      and quat.shape == (4,)
+      and gyro.shape == (3,)
+      and np.isfinite(q).all()
+      and np.isfinite(dq).all()
+      and np.isfinite(quat).all()
+      and np.isfinite(gyro).all()
+      and 0.5 < float(np.dot(quat, quat)) < 2.0
+    )
+    if not finite:
+      self._enter_safe("non-finite or malformed state")
+      if self.mode == SAFE and self.arm_time is not None and q.shape == (self.n,) and np.isfinite(q).all():
+        return self._frame(np.clip(q, self.q_low, self.q_high))
+      return None
+
+    gravity = projected_gravity(quat)
+    tilt = tilt_from_gravity(gravity)
+
+    if self.mode == PREARM:
+      block = self._standing(q, tilt, gyro)
+      if block is None:
+        if self.gate_since is None:
+          self.gate_since = now
+      else:
+        self.gate_since = None
+        if self.gate_block is None or block.split(" ")[0] != self.gate_block.split(" ")[0]:
+          self._log("[rld2] not arming: robot is not standing still (%s)" % block)
+        self.gate_block = block
+      return None
+
+    if self.mode == ACTIVE and tilt > self.tilt_limit:
+      self._enter_safe("tilt %.2f rad past the %.2f rad limit" % (tilt, self.tilt_limit))
+    if self.mode == SAFE:
+      # Nothing can be published before a session exists.
+      return self._frame(np.clip(q, self.q_low, self.q_high)) if self.arm_time is not None else None
+
+    # ACTIVE. Hold the policy to its training rate if the feed is faster than 50 Hz.
+    if self.last_act_time is not None and now - self.last_act_time < self.min_period:
+      return None
+    elapsed = self.dt if self.last_act_time is None else min(0.04, max(0.01, now - self.last_act_time))
+    self.last_act_time = now
+
+    if "control_ready" in state:
+      self.saw_control_key = True
+    if self.handoff_time is None:
+      if bool(state.get("control_ready", False)):
+        self.handoff_time = now
+        self.handoff_seen_flag = True
+        self._log("[rld2] host handoff reported; schedule %r starts now" % self.schedule_name)
+      elif not self.saw_control_key and now - self.arm_time >= self.assume_control_s:
+        self.handoff_time = now
+        self._log("[rld2] no handoff flag in the state feed after %.0f s; starting schedule %r"
+                  % (self.assume_control_s, self.schedule_name))
+
+    self._slew(self._target_command(now), elapsed)
+    obs = self._observation(q, dq, gyro, gravity)
+    t0 = time.perf_counter()
+    action = np.asarray(self.policy(obs), dtype=np.float64)
+    self.infer_ms.append((time.perf_counter() - t0) * 1000.0)
+    if not np.isfinite(action).all():
+      self._enter_safe("policy produced a non-finite action")
+      return self._frame(np.clip(q, self.q_low, self.q_high))
+    self.max_abs_action = max(self.max_abs_action, float(np.max(np.abs(action))))
+    action = np.clip(action, -self.action_clip, self.action_clip)
+    self.last_action = action
+    self.clock_s += elapsed
+    self.steps += 1
+    targets = np.clip(self.default_pose + self.action_scale * action, self.q_low, self.q_high)
+    self.last_status = (now, tilt)
+    return self._frame(targets)
+
+  # ---- reporting --------------------------------------------------------------------
+  def status(self):
+    ms = self.infer_ms[-500:]
+    return {
+      "mode": self.mode,
+      "reason": self.reason,
+      "steps": self.steps,
+      "schedule": self.schedule_name,
+      "handoff": self.handoff_time is not None,
+      "handoff_from_flag": self.handoff_seen_flag,
+      "command": [round(float(v), 3) for v in self.command],
+      "infer_ms_mean": round(float(np.mean(ms)), 4) if ms else None,
+      "infer_ms_max": round(float(np.max(ms)), 4) if ms else None,
+      "max_abs_action": round(self.max_abs_action, 3),
+    }

@@ -1,0 +1,172 @@
+"""ROS 2 Foxy node: the Arena safety interface around ``ControllerCore``.
+
+Reads   /safety/policy_observation  (him_safety_interfaces/RobotFeedback: q, dq, observation_id)
+        /safety/policy_state        (std_msgs/String, JSON: joints, IMU quaternion wxyz, gyro, startup status)
+        /safety/abort               (him_safety_interfaces/Abort)
+Calls   /safety/checker/arm         (std_srvs/Trigger; the reply message is the session id)
+Writes  /safety/precheck            (him_safety_interfaces/JointCommand, all 29 slots)
+
+It never touches rt/lowcmd, rt/arm_sdk or the safety stops, opens no other topic, and
+needs only joints and the IMU.
+"""
+
+import json
+import os
+import sys
+import time
+
+import rclpy
+from him_safety_interfaces.msg import Abort, JointCommand, RobotFeedback
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from std_msgs.msg import String
+from std_srvs.srv import Trigger
+
+from controller.core import ACTIVE, DEFAULT_SCHEDULE, SCHEDULES, ControllerCore
+
+OBSERVATION = "/safety/policy_observation"
+STATE = "/safety/policy_state"
+PRECHECK = "/safety/precheck"
+ABORT = "/safety/abort"
+ARM = "/safety/checker/arm"
+
+BUNDLE_DIR = os.environ.get("RLD2_BUNDLE", "/submission/bundle")
+
+
+def pick_schedule():
+  """RLD2_SCHEDULE, or Arena's G1_TASK_COMMAND if it names a schedule, else the default."""
+  for key in ("RLD2_SCHEDULE", "G1_TASK_COMMAND"):
+    value = (os.environ.get(key) or "").strip()
+    if value in SCHEDULES:
+      return value
+    if value and key == "RLD2_SCHEDULE":
+      print("[rld2] unknown RLD2_SCHEDULE %r; using %r" % (value, DEFAULT_SCHEDULE), flush=True)
+  return DEFAULT_SCHEDULE
+
+
+class Rld2Controller(Node):
+  def __init__(self):
+    super().__init__("rld2_controller")
+    self.core = ControllerCore(BUNDLE_DIR, schedule=pick_schedule())
+    self.session_id = None
+    self.arming = None
+    self.sequence = 0
+    self.done = False
+    self.published = 0
+    self.last_observation_id = 0
+    self.last_feedback_id = 0
+    self.last_report = time.monotonic()
+    self.state_gaps = []
+    self.last_state_time = None
+    feedback_qos = QoSProfile(depth=64, reliability=ReliabilityPolicy.BEST_EFFORT)
+    command_qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE)
+    abort_qos = QoSProfile(
+      depth=1,
+      reliability=ReliabilityPolicy.RELIABLE,
+      durability=DurabilityPolicy.TRANSIENT_LOCAL,
+    )
+    self.pub = self.create_publisher(JointCommand, PRECHECK, command_qos)
+    self.create_subscription(RobotFeedback, OBSERVATION, self.on_feedback, feedback_qos)
+    self.create_subscription(String, STATE, self.on_state, feedback_qos)
+    self.create_subscription(Abort, ABORT, self.on_abort, abort_qos)
+    self.arm_client = self.create_client(Trigger, ARM)
+    meta = self.core.policy.meta
+    print("[rld2] controller up: policy %s (%s), schedule %r, %d-d observation"
+          % (meta.get("policy_sha256", "?")[:12], meta.get("source", "?"),
+             self.core.schedule_name, self.core.obs_dim), flush=True)
+
+  # ---- inputs -----------------------------------------------------------------------
+  def on_abort(self, message):
+    if not self.done:
+      print("[rld2] abort from %s: %s. Publishing stopped." % (message.source, message.reason),
+            flush=True)
+    self.done = True
+
+  def on_feedback(self, message):
+    # The checker-issued id also arrives inside the state JSON; this is the cross-check.
+    self.last_feedback_id = int(message.observation_id)
+
+  def on_state(self, message):
+    if self.done:
+      return
+    try:
+      state = json.loads(message.data)
+    except ValueError:
+      return
+    observation_id = state.get("observation_id")
+    if type(observation_id) is not int or observation_id <= self.last_observation_id:
+      return  # A repeated or out-of-order sample is never acted on twice.
+    self.last_observation_id = observation_id
+    now = time.monotonic()
+    if self.last_state_time is not None:
+      self.state_gaps.append(now - self.last_state_time)
+    self.last_state_time = now
+
+    frame = self.core.step(state)
+    if self.session_id is None:
+      self.maybe_arm()
+      return
+    if frame is None:
+      return
+    command = JointCommand()
+    command.session_id = self.session_id
+    command.sequence = self.sequence
+    command.observation_id = observation_id
+    command.q = frame["q"]
+    command.dq = frame["dq"]
+    command.kp = frame["kp"]
+    command.kd = frame["kd"]
+    command.tau = frame["tau"]
+    self.pub.publish(command)
+    self.sequence += 1
+    self.published += 1
+    if now - self.last_report >= 2.0:
+      self.report(now)
+
+  # ---- arming -----------------------------------------------------------------------
+  def maybe_arm(self):
+    if self.arming is not None:
+      if not self.arming.done():
+        return
+      result = self.arming.result()
+      self.arming = None
+      if result is None or not result.success or not result.message:
+        print("[rld2] arm refused: %s" % (getattr(result, "message", None) or "no reply"), flush=True)
+        return
+      self.session_id = result.message
+      self.core.armed()
+      return
+    if self.core.wants_arm() and self.arm_client.service_is_ready():
+      self.arming = self.arm_client.call_async(Trigger.Request())
+
+  # ---- reporting --------------------------------------------------------------------
+  def report(self, now):
+    self.last_report = now
+    status = self.core.status()
+    gaps = self.state_gaps[-200:]
+    status["commands"] = self.published
+    status["state_period_ms"] = round(1000.0 * sum(gaps) / len(gaps), 2) if gaps else None
+    status["state_period_max_ms"] = round(1000.0 * max(gaps), 2) if gaps else None
+    print("[rld2] " + json.dumps(status, sort_keys=True), flush=True)
+
+
+def main():
+  rclpy.init()
+  node = Rld2Controller()
+  code = 0
+  try:
+    while rclpy.ok() and not node.done:
+      rclpy.spin_once(node, timeout_sec=0.05)
+      if node.session_id is None and node.core.mode != ACTIVE:
+        node.maybe_arm()
+  except KeyboardInterrupt:
+    pass
+  finally:
+    node.report(time.monotonic())
+    node.destroy_node()
+    rclpy.shutdown()
+  return code
+
+
+if __name__ == "__main__":
+  sys.exit(main())

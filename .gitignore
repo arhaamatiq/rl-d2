@@ -1,7 +1,10 @@
 .venv/
 __pycache__/
 *.pyc
-runs/
+runs/*
+!runs/hw-01/
+runs/hw-01/*.tar
+runs/hw-01/work/
 logs/
 *.egg-info/
 .pytest_cache/
@@ -13,3 +16,6 @@ videos/*.mp4
 .DS_Store
 bar/sim2sim/*.mjb
 results/dev/
+deploy/arena/.venv-kit/
+deploy/arena/.kit/
+deploy/arena/out/

@@ -16,6 +16,9 @@ _VEC_SIGNS = {
   "base_ang_vel": (-1.0, 1.0, -1.0),
   "projected_gravity": (1.0, -1.0, 1.0),
   "command": (1.0, -1.0, -1.0),
+  # Hardware task only: (sin, cos) of the gait clock. Mirroring swaps which leg is
+  # in stance, which is the same gait half a period later, so both components flip.
+  "phase": (-1.0, -1.0),
 }
 
 
