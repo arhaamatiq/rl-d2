@@ -38,20 +38,20 @@ with the training environment's, and mjlab's G1 with the kit's G1.
 ## 2. Train (one RTX 4090)
 
 ```bash
-scripts/train.sh hw_v1 0 runs/hw_v1_s0 30     # recipe, seed, run dir, budget in minutes; cold caches
+scripts/train.sh hw_v3 0 runs/hw_v3_s0 30     # recipe, seed, run dir, budget in minutes; cold caches
 ```
 
-Writes a portable checkpoint every 30 s of wall time to `runs/hw_v1_s0/checkpoints/`.
+Writes a portable checkpoint every 30 s of wall time to `runs/hw_v3_s0/checkpoints/`.
 
 ## 3. Judge
 
 ```bash
 # Time-to-hardware-bar: every checkpoint, in order, 2048 stress-randomized robots
-.venv/bin/python -m rl_d2.hw.stress_eval --scan runs/hw_v1_s0
+.venv/bin/python -m rl_d2.hw.stress_eval --scan runs/hw_v3_s0
 
 # One checkpoint in full, without and with pushes
-.venv/bin/python -m rl_d2.hw.stress_eval --checkpoint runs/hw_v1_s0/checkpoints/policy_0059.pt --out stress.json
-.venv/bin/python -m rl_d2.hw.stress_eval --checkpoint runs/hw_v1_s0/checkpoints/policy_0059.pt --pushes --out stress_pushes.json
+.venv/bin/python -m rl_d2.hw.stress_eval --checkpoint runs/hw_v3_s0/checkpoints/policy_0058.pt --out stress.json
+.venv/bin/python -m rl_d2.hw.stress_eval --checkpoint runs/hw_v3_s0/checkpoints/policy_0058.pt --pushes --out stress_pushes.json
 
 # Sensitivity to one randomization range (here: no sensor latency)
 .venv/bin/python -m rl_d2.hw.stress_eval --checkpoint ... --set "obs_lag_steps=(0,0)"
@@ -60,23 +60,29 @@ Writes a portable checkpoint every 30 s of wall time to `runs/hw_v1_s0/checkpoin
 ## 4. Export and build the image (arm64 machine)
 
 ```bash
-.venv/bin/python -m rl_d2.hw.export --checkpoint runs/hw_v1_s0/checkpoints/policy_0059.pt --out deploy/arena/bundle
+.venv/bin/python -m rl_d2.hw.export --checkpoint runs/hw_v3_s0/checkpoints/policy_0058.pt --out deploy/arena/bundle
 deploy/arena/build.sh rld2-g1:hw-02 runs/hw-02     # image, in-container self-test, submission.tar, image.json
 ```
 
 ## 5. Arena's checks
 
 ```bash
-# In-process replica: seeded perturbations and margins, minutes for dozens of runs
+# In-process replica: every start pose, 64 + 32 seeded perturbed sessions, the
+# single-factor cases, and (BIG=256) 256 + 128 more on fresh seeds. 4 parallel jobs.
+BIG=256 deploy/arena/run_matrix.sh runs/hw-02 deploy/arena/bundle 4
+
+# One case by hand
 deploy/arena/.venv-kit/bin/python -I deploy/arena/harness/kit_harness.py \
-  --kit deploy/arena/.kit/g1-builder-kit --bundle deploy/arena/bundle --seeds 32 --out runs/hw-02/harness_seeds.json
-deploy/arena/.venv-kit/bin/python -I deploy/arena/harness/kit_harness.py \
-  --kit deploy/arena/.kit/g1-builder-kit --bundle deploy/arena/bundle --pose all
+  --kit deploy/arena/.kit/g1-builder-kit --bundle deploy/arena/bundle --seeds 32 --jobs 4
 
 # The official check: the kit's own sim.sh, unmodified, real time. Idle machine only.
 deploy/arena/run_sim.sh runs/hw-02/submission.tar runs/hw-02/sim 5 60 standing
 deploy/arena/run_sim.sh runs/hw-02/submission.tar runs/hw-02/sim-cf 1 60 counterfactuals
 ```
+
+The harness needs no Docker, GPU or arm64: on a Linux machine with more cores set
+`PYTHON` and `KIT` and raise the job count (a 60 s session takes about 12 s per
+core, and a nominal run matched the Mac's to seven digits).
 
 A pass is `builder-check.json` → `simulation_checks_complete`. If a run stops on
 `loop_progress`, `action_timeout`, `postcheck_timeout` or `checked_command_expired`,

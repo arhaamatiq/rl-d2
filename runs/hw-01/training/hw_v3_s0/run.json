@@ -1,0 +1,51 @@
+{
+  "recipe": "hw_v3",
+  "seed": 0,
+  "budget_min": 30.0,
+  "launch_ts": 1796199887.0235803,
+  "commit": "cf7fe82",
+  "bar_sha256": "3a1ee106cfdb7e13755985a06bf7f3a1fe7e17be33249b6ee84fed5cc2bc3058",
+  "host": "fb8ca437ad0b",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "torch": "2.9.0+cu128",
+  "python": "3.13.8",
+  "argv": [
+    "/root/rl-d2/src/rl_d2/train/launch.py",
+    "--recipe",
+    "hw_v3",
+    "--seed",
+    "0",
+    "--out",
+    "runs/hw_v3_s0",
+    "--budget-min",
+    "30"
+  ],
+  "options": {
+    "fused_adam": true,
+    "symmetry": true,
+    "amp": "bf16",
+    "turn_frac": 0.15
+  },
+  "overrides": {},
+  "clock": {
+    "python_main": 1.6315851211547852,
+    "imports_done": 6.387241840362549,
+    "env_built": 71.80624270439148,
+    "update_graph_captured": 76.59670376777649,
+    "rollout_graph_captured": 79.55775189399719,
+    "runner_built": 79.55873608589172,
+    "first_iter_start": 79.55943059921265,
+    "done": 1800.5073759555817
+  },
+  "gpu_monitor_all": {
+    "gpu_util_mean": 95.71738888270023,
+    "gpu_power_w_mean": 236.9071751141807,
+    "n": 17954
+  },
+  "gpu_monitor_train": {
+    "gpu_util_mean": 99.9677285646613,
+    "gpu_power_w_mean": 245.8821985433444,
+    "n": 16888
+  },
+  "finished_ts": 1796201687.570236
+}
