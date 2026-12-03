@@ -1,14 +1,18 @@
 name: arena-sim
 
 # HIM Arena's own simulator (the builder kit's sim.sh, unmodified) against the
-# submission image, on a native arm64 Linux runner. The simulator runs in real time
+# controller image, on a native arm64 Linux runner. The simulator runs in real time
 # with 0.2 s deadlines, so it needs a host that is not doing anything else; a laptop
 # under memory pressure fails it for reasons that have nothing to do with the
-# controller (docs/hardware/DECISIONS.md, H12 and H19).
+# controller (docs/hardware/design-notes.md, H20).
 #
 # The kit is fetched by URL and sha256 at run time and never committed. The image
 # built here is rebuilt from the same commit as the one in runs/hw-NN/; it is not
 # uploaded, only its identity and the simulator's outputs are.
+#
+# The workflow runs when the deployment code, this file or a runner manifest changes
+# (or by hand). A commit that touches none of them does not re-run the simulator, so
+# cite the run and the commit it tested, not the head commit's check mark.
 
 on:
   push:
@@ -62,10 +66,11 @@ jobs:
           sys.exit(0 if len(status) == 5 and all(s == "simulation_checks_complete" for s in status) else 1)
           EOF
 
-  # Once submission.tar is hosted and runs/hw-NN/g1-runner.json names its URL and sha256
-  # (deploy/arena/package.sh writes it), this job downloads exactly those bytes, the
-  # ones Arena will fetch, and runs the same check on them. Until the URL answers, the
-  # job says so and passes; re-run it after uploading the archive.
+  # runs/hw-NN/g1-runner.json names the hosted archive's URL and sha256
+  # (deploy/arena/package.sh writes it). This job downloads exactly those bytes, the
+  # ones Arena will fetch, and runs the same check on them. A manifest whose URL does
+  # not answer, or whose bytes have another hash, fails the job: a pass always means
+  # the hosted archive itself was tested. Only a branch with no manifest at all skips.
   hosted-archive:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
@@ -79,9 +84,9 @@ jobs:
           url="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['image']['archive_url'])" "$runner")"
           want="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['image']['sha256'])" "$runner")"
           mkdir -p out/hosted
-          if ! curl -fsSL -A "rl-d2-ci" -o out/hosted/submission.tar "$url"; then
-            echo "::notice::$url does not answer yet: host submission.tar there, then re-run this job"
-            echo "found=no" >> "$GITHUB_OUTPUT"; exit 0
+          if ! curl -fsSL --retry 3 --retry-delay 10 -A "rl-d2-ci" -o out/hosted/submission.tar "$url"; then
+            echo "::error::$runner names $url, which did not answer: the hosted archive was not tested"
+            exit 1
           fi
           got="$(sha256sum out/hosted/submission.tar | cut -d' ' -f1)"
           echo "$runner: $url"; echo "sha256 $got (g1-runner.json says $want)"
