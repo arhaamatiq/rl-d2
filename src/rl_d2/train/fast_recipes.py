@@ -54,7 +54,7 @@ def track_a_dev() -> Recipe:
                 finalize=_finalize)
 
 
-# ---- named recipes: one per ablation row (cumulative), and the record ----------------
+# ---- named recipes: one per ablation row (cumulative), and Track A -----------------
 
 
 def _graphed(name: str, *, kl=0.01, symmetry=False, epochs=5, amp=None, yaw_w=None, fine_ang=None,
@@ -104,7 +104,7 @@ def track_a_yaw4() -> Recipe:
 
 @register
 def track_a() -> Recipe:
-  """The Track A record recipe (chosen by 3-seed validation on dev seeds 201-203)."""
+  """The Track A recipe (chosen by 3-seed validation on dev seeds 201-203)."""
   return _graphed("track_a", kl=0.02, symmetry=True, epochs=8, amp="bf16", yaw_w=4.0)
 
 

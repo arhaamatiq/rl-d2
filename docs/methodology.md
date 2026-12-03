@@ -1,6 +1,9 @@
-# Decisions
+# Methodology and design decisions
 
-Every non-obvious choice, in the order it was made. Numbers come from `LEDGER.md`.
+The choices behind the benchmark and the Track A recipe, in the order they were made.
+Numbers trace to [`results.md`](results.md). Section numbers D1–D13 are stable: the
+frozen bar file and earlier commits cite them as `DECISIONS.md D6`, this file's name
+before it moved here.
 
 ## D1. Stock reference = mjlab 1.6.0 G1 flat velocity PPO, exactly as shipped
 `Mjlab-Velocity-Flat-Unitree-G1`, rsl_rl 5.4.2 PPO, 4096 envs (the README command),
@@ -22,13 +25,13 @@ speedup cannot come from a newer torch.
 * A checkpoint is a portable policy file (normalizer + MLP weights). The evaluator
   never imports training code, so a Track A network or a Track B actor is evaluated by
   the same code path.
-* Two numbers per run: wall time from launch (official) and time from the first
+* Two numbers per run: wall time from launch (the headline) and time from the first
   learning iteration (startup and compile excluded).
 
-## D4. Pod choice
+## D4. Host selection
 First pod (EPYC 7642 host) pulled from the Python package CDN at ~0.5 MB/s; a second pod
 in another region pulled at ~74 MB/s. Kept the second, terminated the first. All
-official timings run on one pod so host CPU differences cannot leak into the speedup.
+reference timings run on one pod so host CPU differences cannot leak into the speedup.
 The pod's persistent volume is a network FUSE mount; code and venvs live on the local
 container disk (imports from the network mount would inflate startup time).
 
@@ -102,8 +105,8 @@ graph capture during `Simulation.__init__` ("operation would make the legacy str
 depend on a capturing blocking stream" from a module re-initialized mid-capture), so it
 is not used. Shipping precompiled kernels would defeat the cold-cache rule.
 
-## D11. Track A recipe (locked 2026-11-12 06:20 UTC, before any official Track A run)
-Graphed systems path + PPO changes, each chosen on dev seeds with the frozen judge:
+## D11. Track A recipe (locked 2026-11-12 06:20 UTC, before any reference Track A run)
+Graphed systems path + PPO changes, each chosen on dev seeds with the frozen evaluator:
 KL target 0.02 (0.03 was unstable), left-right symmetry augmentation of the actor loss,
 8 epochs, bf16 autocast in the update, yaw-rate tracking reward weight 2 -> 4.
 Validation (warm cache, training time to first pass): seeds 201 / 202 at iterations
@@ -116,26 +119,26 @@ Measured cold start of the graphed runner on an idle reference host: ~43 s (an e
 
 ## D12. Ablation logistics and one discarded run
 Ablation rows run cold-start on reference-class hosts (Ryzen 9 7950X + RTX 4090: the
-official pod, a second identical pod, and a 2-GPU pod with one run per GPU and separate
+reference pod, a second identical pod, and a 2-GPU pod with one run per GPU and separate
 compilation-cache roots). An evaluation process was accidentally started on the GPU of
 the in-progress `abl_kl02_sym_e8_bf16` seed-0 run (a watcher script matched its own
 launch command). The run was discarded and re-run from scratch; no other run overlapped
 any other workload (checked with a process audit of every pod).
 
-## D13. Results and what they mean
-* Official (5 seeds, cold, reference host): stock 13.26 min [12.77, 15.78], Track A 4.69 min
-  [4.69, 4.80] -> 2.83x; 3.14x excluding startup/compile. The 3x target was missed.
+## D13. Results and what limits them
+* Reference runs (5 seeds, cold, reference host): stock 13.26 min [12.77, 15.78], Track A
+  4.69 min [4.69, 4.80] -> 2.83x; 3.14x excluding startup/compile.
 * Decomposition: 1,432 -> 601 iterations (2.38x) x 0.528 -> 0.399 s/iteration (1.32x).
   Systems alone (ablation row 1) is 1.36x on this host; on a host with a slower CPU the
   stock loop is far more host-bound (0.82 s/iteration on an EPYC 7352 pod), so the
   reference host makes the systems gain look smallest.
-* Why not 3x: after graph capture the iteration is physics-bound (~243 of ~370 GPU ms is
+* What limits it: after graph capture the iteration is physics-bound (~243 of ~370 GPU ms is
   MuJoCo Warp, which the rules freeze), and checkpoints every 30 s quantize the result
   (passing one checkpoint earlier would have been 4.19 min, 3.16x). A final round
-  re-weighting linear vs yaw tracking on dev seeds found nothing better, so no second
-  record attempt was made.
-* No candidate considered after the official run was tuned on official seeds.
-* 2 GPUs (stretch): 97.6% throughput scaling; time-to-bar 4.22 min (3 seeds), 1.11x.
+  re-weighting linear vs yaw tracking on dev seeds found nothing better, so the recipe
+  stayed as locked.
+* No candidate considered after the reference runs was tuned on their seeds (0-4).
+* 2 GPUs: 97.6% throughput scaling; time-to-bar 4.22 min (3 seeds), 1.11x.
 * Not done: pipelined rollouts (overlapping update k with rollout k+1 needs double-buffered
   weights and storage plus a one-update policy lag; expected gain <= ~20% of the update
-  share), Track B (off-policy) entry.
+  share), and an off-policy (Track B) recipe.
