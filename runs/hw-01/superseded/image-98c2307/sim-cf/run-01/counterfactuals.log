@@ -83,7 +83,7 @@ Starting standing (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
 container "28cdff6bc259f74888ffbb51a8aaee8cd3890afb52ed703a341cdaf561baaf64" exited with status code 0
-Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json
+Report: <repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json
 {
   "startup_balance_required": true,
   "startup_phase": "running",
@@ -340,7 +340,7 @@ Starting seated (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
 container "da3793ddd63db4444a489a9d6e0875216fd5c99d96b389c0e9f12fb9da33dbfa" exited with status code 2
-Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/seated/report.json
+Report: <repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/seated/report.json
 {
   "startup_balance_required": true,
   "startup_phase": "waiting",
@@ -436,7 +436,7 @@ Starting supine (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
 container "342b3236840f6ffa665ed5f1342dfb5e64b827a382d6faa2ce5bfbd974991c66" exited with status code 2
-Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/supine/report.json
+Report: <repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/supine/report.json
 {
   "startup_balance_required": true,
   "startup_phase": "waiting",
@@ -532,7 +532,7 @@ Starting prone (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
 container "456a825c6b3f2f7f0b3578c9fd6771271f2a1c002b03b96666d5ce580adb6820" exited with status code 2
-Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/prone/report.json
+Report: <repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/prone/report.json
 {
   "startup_balance_required": true,
   "startup_phase": "waiting",
@@ -628,7 +628,7 @@ Starting left_side (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
 container "9698de7e6b4eaf57ba6bfacd1c2a7b47c1170486839f273fb0b92246fea80316" exited with status code 2
-Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/left_side/report.json
+Report: <repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/left_side/report.json
 {
   "startup_balance_required": true,
   "startup_phase": "waiting",
@@ -724,7 +724,7 @@ Starting right_side (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
 container "c349676140ca0289e488e6d13168c2ec406330994ebc4fd9052f3bb26258a71a" exited with status code 2
-Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/right_side/report.json
+Report: <repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/right_side/report.json
 {
   "startup_balance_required": true,
   "startup_phase": "waiting",
@@ -840,7 +840,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
       "commands": 3001,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json"
     },
     {
       "pose": "seated",
@@ -872,7 +872,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
       "commands": 0,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/seated/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/seated/report.json"
     },
     {
       "pose": "supine",
@@ -904,7 +904,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
       "commands": 0,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/supine/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/supine/report.json"
     },
     {
       "pose": "prone",
@@ -936,7 +936,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
       "commands": 0,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/prone/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/prone/report.json"
     },
     {
       "pose": "left_side",
@@ -968,7 +968,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
       "commands": 0,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/left_side/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/left_side/report.json"
     },
     {
       "pose": "right_side",
@@ -1000,7 +1000,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
       "commands": 0,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/right_side/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/right_side/report.json"
     }
   ],
   "hardware_authorization": false
@@ -1010,27 +1010,27 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
   "hardware_authorization": false,
   "reports": [
     {
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json",
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json",
       "problem": null
     },
     {
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/seated/report.json",
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/seated/report.json",
       "problem": "Review the recorded violation or runtime error."
     },
     {
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/supine/report.json",
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/supine/report.json",
       "problem": "Review the recorded violation or runtime error."
     },
     {
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/prone/report.json",
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/prone/report.json",
       "problem": "Review the recorded violation or runtime error."
     },
     {
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/left_side/report.json",
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/left_side/report.json",
       "problem": "Review the recorded violation or runtime error."
     },
     {
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/right_side/report.json",
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/right_side/report.json",
       "problem": "Review the recorded violation or runtime error."
     }
   ]

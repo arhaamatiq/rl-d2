@@ -83,7 +83,7 @@ Starting standing (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
 container "e817f7ec3f1168ae29800db38a70676748cdb22399c84fbc6b5d5fda8a003dfe" exited with status code 0
-Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-4/run-03/standing/report.json
+Report: <repo>/runs/hw-01/sim-4/run-03/standing/report.json
 {
   "startup_balance_required": true,
   "startup_phase": "running",
@@ -364,7 +364,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-4/run-03/standing/re
   "hardware_authorization": false,
   "reports": [
     {
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-4/run-03/standing/report.json",
+      "report": "<repo>/runs/hw-01/sim-4/run-03/standing/report.json",
       "problem": null
     }
   ]

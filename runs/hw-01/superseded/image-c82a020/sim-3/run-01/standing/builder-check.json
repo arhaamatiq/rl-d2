@@ -3,7 +3,7 @@
   "hardware_authorization": false,
   "reports": [
     {
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-3/run-01/standing/report.json",
+      "report": "<repo>/runs/hw-01/sim-3/run-01/standing/report.json",
       "problem": "Review the recorded violation or runtime error."
     }
   ]

@@ -34,7 +34,7 @@
       "commands": 1572,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json"
     },
     {
       "pose": "seated",
@@ -66,7 +66,7 @@
       "commands": 0,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/seated/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/seated/report.json"
     },
     {
       "pose": "supine",
@@ -98,7 +98,7 @@
       "commands": 0,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/supine/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/supine/report.json"
     },
     {
       "pose": "prone",
@@ -130,7 +130,7 @@
       "commands": 0,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/prone/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/prone/report.json"
     },
     {
       "pose": "left_side",
@@ -162,7 +162,7 @@
       "commands": 0,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/left_side/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/left_side/report.json"
     },
     {
       "pose": "right_side",
@@ -194,7 +194,7 @@
       "commands": 0,
       "policy": null,
       "execution": "docker_ros",
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/right_side/report.json"
+      "report": "<repo>/runs/hw-01/sim-cf/run-01/counterfactuals/poses/right_side/report.json"
     }
   ],
   "hardware_authorization": false

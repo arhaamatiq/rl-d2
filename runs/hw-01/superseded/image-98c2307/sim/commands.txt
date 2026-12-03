@@ -1,13 +1,13 @@
 kit: g1-builder-kit sha256 of zip 42b235a847bd89ff2ce63bbc56ff6c157e9fb2617abe72cb4d2fff7f2038222c
-archive: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/submission.tar sha256 cffc7aca9be6fb513b50f05e6a92dc34aa17d03bcaed8a25604a620801528dd8
+archive: <repo>/runs/hw-01/submission.tar sha256 cffc7aca9be6fb513b50f05e6a92dc34aa17d03bcaed8a25604a620801528dd8
 host: Darwin 25.5.0 arm64; docker 29.9.3 linux/arm64
-[2026-12-02T14:17:20Z] bash sim.sh --seconds 60 --output /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-01/standing
+[2026-12-02T14:17:20Z] bash sim.sh --seconds 60 --output <repo>/runs/hw-01/sim/run-01/standing
   exit=0 simulation_checks_complete | within_limits None seconds 60.0
-[2026-12-02T14:18:35Z] bash sim.sh --seconds 60 --output /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-02/standing
+[2026-12-02T14:18:35Z] bash sim.sh --seconds 60 --output <repo>/runs/hw-01/sim/run-02/standing
   exit=0 simulation_checks_complete | within_limits None seconds 60.0
-[2026-12-02T14:19:49Z] bash sim.sh --seconds 60 --output /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-03/standing
+[2026-12-02T14:19:49Z] bash sim.sh --seconds 60 --output <repo>/runs/hw-01/sim/run-03/standing
   exit=0 simulation_checks_complete | within_limits None seconds 60.0
-[2026-12-02T14:21:02Z] bash sim.sh --seconds 60 --output /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-04/standing
+[2026-12-02T14:21:02Z] bash sim.sh --seconds 60 --output <repo>/runs/hw-01/sim/run-04/standing
   exit=0 simulation_checks_complete | within_limits None seconds 60.0
-[2026-12-02T14:22:17Z] bash sim.sh --seconds 60 --output /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-05/standing
+[2026-12-02T14:22:17Z] bash sim.sh --seconds 60 --output <repo>/runs/hw-01/sim/run-05/standing
   exit=0 simulation_checks_complete | within_limits None seconds 60.0

@@ -123,7 +123,7 @@ Starting standing (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
 container "6a67bce2a4cb104d26daf440bd2d8d345dba0c774672bd4ffc3c5843b0792dcb" exited with status code 1
-Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-01/standing/report.json
+Report: <repo>/runs/hw-01/sim/run-01/standing/report.json
 {
   "startup_balance_required": true,
   "startup_phase": "fault",
@@ -373,7 +373,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-01/standing/repo
   "hardware_authorization": false,
   "reports": [
     {
-      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim/run-01/standing/report.json",
+      "report": "<repo>/runs/hw-01/sim/run-01/standing/report.json",
       "problem": "Review the recorded violation or runtime error."
     }
   ]
