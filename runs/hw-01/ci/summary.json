@@ -7,18 +7,18 @@
    "/bin/bash",
    "/submission/entrypoint.sh"
   ],
-  "image_id": "sha256:7d975f4ffd05ec4037fc426f2641d3e450d33cf04d5a1197035fbe721a350dfc",
-  "submission_tar_sha256": "8c81ff4e7f974562046c0fc8406a177566e57a2072d68062e727ea4a8815a06e",
-  "submission_tar_bytes": 696465920,
-  "repository_commit": "98c230785dff7cb74c14a5f84f4f0e774ce2ccb3",
+  "image_id": "sha256:1912d98c133d601b1760412d7e9efeb8e9ee19140d7615f3bc9717d9faea4c05",
+  "submission_tar_sha256": "3956e42c6e2cab234db2772a4b985e0af9d765150e683a7fee77d0f5a46a1cae",
+  "submission_tar_bytes": 696467456,
+  "repository_commit": "6480e4eeff537e226c264e9659db484f0c8b21d1",
   "policy_sha256": "882e8cecf5b915813588dc5bcf05bb153689d3e09c0c5708cf2754d4d7c048e3"
  },
  "selftest": {
   "deadline_ms": 200.0,
   "inference_ms": {
-   "max": 0.2036,
-   "mean": 0.1528,
-   "p99": 0.1792
+   "max": 0.2164,
+   "mean": 0.1543,
+   "p99": 0.1841
   },
   "layer_sizes": [
    98,
@@ -32,9 +32,9 @@
   "python": "3.8.10",
   "selftest": "ok",
   "tick_ms": {
-   "max": 0.3369,
-   "mean": 0.2764,
-   "p99": 0.3179
+   "max": 0.368,
+   "mean": 0.2801,
+   "p99": 0.3237
   }
  },
  "official_standing": {
@@ -49,9 +49,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.273209150865052,
-     0.6314124131102042,
-     0.7633382259086496
+     4.273209616231999,
+     0.6314124625957,
+     0.7633382256964385
     ],
     "thrash_event": false
    },
@@ -65,9 +65,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.273209936840502,
-     0.6314128470122972,
-     0.7633382258398804
+     4.273209688769455,
+     0.6314123335026844,
+     0.7633382262321782
     ],
     "thrash_event": false
    },
@@ -81,9 +81,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.27320987274283,
-     0.631412555188149,
-     0.76333822559524
+     4.2703705292279555,
+     0.6152303249089723,
+     0.7633381595333997
     ],
     "thrash_event": false
    },
@@ -97,9 +97,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.273209846337381,
-     0.6314124094523418,
-     0.7633382261645559
+     4.2733340284220045,
+     0.6312120099286525,
+     0.7633359773278034
     ],
     "thrash_event": false
    },
@@ -113,9 +113,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.273210128136386,
-     0.6314131338616286,
-     0.7633382260896534
+     4.2747678276451175,
+     0.6317069072361118,
+     0.7633383035895217
     ],
     "thrash_event": false
    }

@@ -12,25 +12,25 @@ Loaded image: rld2-g1:hw-01
 #3 DONE 0.0s
 
 #4 [internal] load metadata for ghcr.io/astral-sh/uv:0.8.22
-#4 DONE 0.7s
+#4 DONE 0.6s
 
 #5 [internal] load .dockerignore
 #5 transferring context: 2B done
 #5 DONE 0.0s
 
-#6 [stage-0 1/9] FROM docker.io/library/ros:foxy-ros-base@sha256:34fbe32f5b1cd3eb25f6becaaa1d293bad754d64c31d96e638e4b30ed82f9f8e
-#6 resolve docker.io/library/ros:foxy-ros-base@sha256:34fbe32f5b1cd3eb25f6becaaa1d293bad754d64c31d96e638e4b30ed82f9f8e 0.0s done
+#6 FROM ghcr.io/astral-sh/uv:0.8.22@sha256:9874eb7afe5ca16c363fe80b294fe700e460df29a55532bbfea234a0f12eddb1
+#6 resolve ghcr.io/astral-sh/uv:0.8.22@sha256:9874eb7afe5ca16c363fe80b294fe700e460df29a55532bbfea234a0f12eddb1 0.0s done
 #6 DONE 0.0s
 
-#7 FROM ghcr.io/astral-sh/uv:0.8.22@sha256:9874eb7afe5ca16c363fe80b294fe700e460df29a55532bbfea234a0f12eddb1
-#7 resolve ghcr.io/astral-sh/uv:0.8.22@sha256:9874eb7afe5ca16c363fe80b294fe700e460df29a55532bbfea234a0f12eddb1 0.0s done
+#7 [stage-0 1/9] FROM docker.io/library/ros:foxy-ros-base@sha256:34fbe32f5b1cd3eb25f6becaaa1d293bad754d64c31d96e638e4b30ed82f9f8e
+#7 resolve docker.io/library/ros:foxy-ros-base@sha256:34fbe32f5b1cd3eb25f6becaaa1d293bad754d64c31d96e638e4b30ed82f9f8e 0.0s done
 #7 DONE 0.0s
 
 #8 [internal] load build context
 #8 transferring context: 796B done
 #8 DONE 0.0s
 
-#9 [stage-0 5/9] RUN source /opt/ros/foxy/setup.bash     && colcon build --packages-select him_safety_interfaces        --base-paths /tmp/ros2        --build-base /opt/him_safety/build        --install-base /opt/him_safety/install     && rm -rf /tmp/ros2
+#9 [stage-0 8/9] RUN chmod +x /usr/local/bin/desktop_entry.sh
 #9 CACHED
 
 #10 [stage-0 2/9] COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /usr/local/bin/uv
@@ -42,13 +42,13 @@ Loaded image: rld2-g1:hw-01
 #12 [stage-0 4/9] COPY ros2 /tmp/ros2
 #12 CACHED
 
-#13 [stage-0 6/9] RUN uv python install 3.12     && uv venv /opt/plant --python 3.12     && uv pip install --python /opt/plant/bin/python --no-cache        "numpy>=1.26,<3" "mujoco>=3.3.2,<3.4" "onnxruntime>=1.22,<2"        "onnx>=1.17,<2" "pyyaml>=6,<7"
+#13 [stage-0 5/9] RUN source /opt/ros/foxy/setup.bash     && colcon build --packages-select him_safety_interfaces        --base-paths /tmp/ros2        --build-base /opt/him_safety/build        --install-base /opt/him_safety/install     && rm -rf /tmp/ros2
 #13 CACHED
 
-#14 [stage-0 8/9] RUN chmod +x /usr/local/bin/desktop_entry.sh
+#14 [stage-0 3/9] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential cmake python3-pip python3-colcon-common-extensions     ros-foxy-rosidl-default-generators ros-foxy-rmw-fastrtps-cpp     && rm -rf /var/lib/apt/lists/*
 #14 CACHED
 
-#15 [stage-0 3/9] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential cmake python3-pip python3-colcon-common-extensions     ros-foxy-rosidl-default-generators ros-foxy-rmw-fastrtps-cpp     && rm -rf /var/lib/apt/lists/*
+#15 [stage-0 6/9] RUN uv python install 3.12     && uv venv /opt/plant --python 3.12     && uv pip install --python /opt/plant/bin/python --no-cache        "numpy>=1.26,<3" "mujoco>=3.3.2,<3.4" "onnxruntime>=1.22,<2"        "onnx>=1.17,<2" "pyyaml>=6,<7"
 #15 CACHED
 
 #16 [stage-0 9/9] WORKDIR /workspace
@@ -58,8 +58,8 @@ Loaded image: rld2-g1:hw-01
 #17 exporting layers done
 #17 exporting manifest sha256:12571767c80f1b47d4fa2b80e97218bc2cd6717b0b5f805ed33dd986ef80a5d7 done
 #17 exporting config sha256:840267f3c5b321870feb0f174f6c70e770edaf4f9c67774669f123dd3141cf0c done
-#17 exporting attestation manifest sha256:75727d2be9291623ea8b1641dbc4697b3e0b0ffa943165c876fe5225fda9442d done
-#17 exporting manifest list sha256:06de2827782803403603a880b5b240dee9c69ea7110b11cbfe01c7e398b813b3 done
+#17 exporting attestation manifest sha256:5a6905c63d6c3cb9467fc0c821bea0d46c2dfcbc7e79a9ce7f6333623b464cdd done
+#17 exporting manifest list sha256:b68a56ff68e34106696a3f84e2d757cc90ec3620935632dc500ce6eec9989d24 done
 #17 naming to docker.io/library/g1-desktop-sim:local done
 #17 unpacking to docker.io/library/g1-desktop-sim:local done
 #17 DONE 0.0s
@@ -76,13 +76,13 @@ Starting standing (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-net-1 Started 
  Container g1-desktop-sim-sim-1 Starting 
  Container g1-desktop-sim-sim-1 Started 
- Container g1-desktop-sim-sim-1 Running 
  Container g1-desktop-sim-net-1 Running 
+ Container g1-desktop-sim-sim-1 Running 
  Container g1-desktop-sim-submission-1 Recreate 
  Container g1-desktop-sim-submission-1 Recreated 
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
-container "28cdff6bc259f74888ffbb51a8aaee8cd3890afb52ed703a341cdaf561baaf64" exited with status code 0
+container "dfedf93e2882c8e08dec5b9d91a3a26d7d1b3a08d1cb72a81acf8b2b4744dffc" exited with status code 0
 Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json
 {
   "startup_balance_required": true,
@@ -100,44 +100,44 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
   "warnings": {},
   "response_error_rad": {
     "last": [
-      0.004439929051109293,
-      0.016994635914983833,
-      -0.010640552092740313,
-      0.06176653666518839,
-      -0.09398886621560498,
-      -0.0250331502640559,
-      0.0026621006296160266,
-      -0.016388498677818206,
-      0.010134903815465564,
-      0.061067359628216966,
-      -0.09659349383916727,
-      0.025286168797660415,
-      8.783944685480504e-07,
-      -0.0010392839867759398,
-      0.01161308574819913,
-      0.01600152545514605,
-      -0.020921707703886766,
-      -0.005816534790119194,
-      0.021308002930236936,
-      7.228976707143384e-05,
-      0.0048524766053234724,
-      -0.0005534205426126204,
-      0.015918331948509334,
-      0.02117109779834564,
-      0.005907914210365462,
-      0.02129344424306656,
-      -6.435420785306113e-05,
-      0.004851268486953965,
-      0.0005586932431369393
+      0.004444693417336054,
+      0.01693259240795774,
+      -0.010604823286551844,
+      0.0617349081567401,
+      -0.09448964360556783,
+      -0.02498870303108194,
+      0.0026558624096106875,
+      -0.016338176070128357,
+      0.010109687829422655,
+      0.06109509286084014,
+      -0.096116389316168,
+      0.025290953562109995,
+      -3.023496989752305e-06,
+      -0.001040724822972376,
+      0.01161281156288378,
+      0.016003171421195866,
+      -0.020917439243948205,
+      -0.005815168385560578,
+      0.02130833108284902,
+      7.290194058479863e-05,
+      0.004852614582333404,
+      -0.0005534370485792356,
+      0.015917648677052504,
+      0.02117418524955772,
+      0.005909287777468537,
+      0.021292777489281156,
+      -6.430557092838504e-05,
+      0.004851168192538385,
+      0.0005586208147545816
     ],
-    "max_abs": 0.7931626857207129
+    "max_abs": 0.7489220394625197
   },
   "commands": 3001,
   "steps": 3000,
   "seconds": 60.00000000002736,
   "lowstate": false,
   "hardware_authorization": false,
-  "session_id": "sim-2ff41f12db78",
+  "session_id": "sim-17788e68b0c0",
   "pose": "standing",
   "scene": null,
   "safety_checks": true,
@@ -170,12 +170,12 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
       0.79
     ],
     "final_position": [
-      4.28243731634775,
-      0.6232172759558144,
-      0.7633359774619619
+      4.247890775981389,
+      0.6885583469461006,
+      0.7633382263354482
     ],
-    "max_forward_position": 4.313938324381438,
-    "minimum_pelvis_height": 0.7482000853643626,
+    "max_forward_position": 4.279975432233231,
+    "minimum_pelvis_height": 0.7482075933261411,
     "fell": false,
     "upright_at_end": true
   },
@@ -185,71 +185,71 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
     "metrics": {
       "reason": null,
       "joint_indices": [],
-      "weighted_rms": 1.4116115863509303e-06,
-      "weighted_energy": 1.9926472707201898e-12,
+      "weighted_rms": 1.448569139753648e-06,
+      "weighted_energy": 2.098352552646624e-12,
       "weighted_rms_limit": 1.5,
       "persistence_elapsed_secs": 0.0,
       "oscillatory_rms": [
-        1.2652346814210257e-06,
-        2.243165524710176e-06,
-        1.057770653679028e-06,
-        2.5241122091998026e-06,
-        1.8387542233885896e-06,
-        4.4770605398438416e-07,
-        8.538225688286876e-07,
-        2.3663231377570697e-06,
-        1.0704121209427492e-06,
-        2.5840610569780267e-06,
-        1.7156554605583846e-06,
-        3.8708131931765e-07,
-        1.2195124540604133e-07,
-        2.9460522567389147e-08,
-        2.73771896718101e-07,
-        1.5609635923244196e-06,
-        5.009292966566041e-07,
-        6.267507172668704e-07,
-        3.3329002113072843e-07,
-        1.454035561069841e-06,
-        1.3648760073158935e-07,
-        4.159420910992052e-07,
-        1.5323284821818695e-06,
-        5.134900158846885e-07,
-        6.4679799259618e-07,
-        3.143430994284202e-07,
-        1.3802311303741493e-06,
-        1.7875754506061887e-07,
-        4.3968731693012925e-07
+        1.3430046270698517e-06,
+        2.283202313471824e-06,
+        9.831779591372536e-07,
+        2.670989861891913e-06,
+        1.7247670766479508e-06,
+        4.745542121033699e-07,
+        8.81814630218815e-07,
+        2.4172671809726976e-06,
+        1.0109390148934527e-06,
+        2.728266779651702e-06,
+        1.6152143525856424e-06,
+        4.0063882991765364e-07,
+        1.3106137270017544e-07,
+        3.6394175397270894e-08,
+        2.521304743094251e-07,
+        1.6238996740123454e-06,
+        5.180499112496736e-07,
+        6.614857138023962e-07,
+        3.3875683281045975e-07,
+        1.3367196105637333e-06,
+        1.357362315324916e-07,
+        4.339135850418189e-07,
+        1.5983132419929563e-06,
+        5.39396487059014e-07,
+        6.834742022399964e-07,
+        3.248663757049334e-07,
+        1.2669182366807678e-06,
+        1.8153550186528143e-07,
+        4.54481773910225e-07
       ],
       "activity_rms": [
-        0.0001059870380392019,
-        0.0007503617277502708,
-        0.0006657070201196107,
-        5.1726542396923076e-05,
-        0.00015170963375208524,
-        2.356090582175008e-05,
-        0.00020282873642643177,
-        0.0008067814359190803,
-        0.0005772741692301597,
-        5.453140402648887e-05,
-        0.00013949453474614926,
-        3.0119665617860848e-05,
-        6.590494550560276e-05,
-        2.89572827422925e-06,
-        0.00013186666343253497,
-        0.0001195809677155412,
-        0.00017620694468087062,
-        5.334188945668702e-05,
-        0.00020250578971329932,
-        0.00014901676327162166,
-        5.461717190875535e-05,
-        9.412867283147247e-06,
-        0.0001274357293256397,
-        0.0001384623045650894,
-        4.42240521597543e-05,
-        0.00016609008537534913,
-        0.00010002425140345597,
-        6.002191026132578e-05,
-        2.5327696027500155e-05
+        0.00011597147370653597,
+        0.0007522413086626453,
+        0.0006719944065705063,
+        5.353351230544715e-05,
+        0.00016119599537049343,
+        2.349458017924794e-05,
+        0.00021194423510153095,
+        0.000813328061400535,
+        0.0005759967950210642,
+        6.0546330485369654e-05,
+        0.00014878572121254739,
+        3.104212517758587e-05,
+        7.082953732178877e-05,
+        3.5760724782735576e-06,
+        0.00013207758477512045,
+        0.00012075614524068114,
+        0.00017787010762665122,
+        5.436998430899219e-05,
+        0.0002039741593631249,
+        0.00015119751594855306,
+        5.465724455952621e-05,
+        8.49712460530564e-06,
+        0.00012960198186588674,
+        0.00013672565643860755,
+        4.4674880684727164e-05,
+        0.00016525688198807079,
+        9.901532307359675e-05,
+        6.04999430556028e-05,
+        2.5953808990911126e-05
       ],
       "joint_weights": [
         4.0,
@@ -283,38 +283,38 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
         0.25
       ],
       "energy_share": [
-        0.043720427446309613,
-        0.1374247219257046,
-        0.030558022864235278,
-        0.17400412286658629,
-        0.04616997021776229,
-        0.002737147251700547,
-        0.019910285334039664,
-        0.15292916739114742,
-        0.03129278815321528,
-        0.18236763485459348,
-        0.04019503226666928,
-        0.0020460519345440096,
-        0.00040617641604438016,
-        2.3704080624609235e-05,
-        0.002047009947713842,
-        0.049910168315975854,
-        0.005139919898314682,
-        0.008046243406264012,
-        0.0007584498223619611,
-        0.0036088788007660488,
-        3.179864687925882e-05,
-        0.00029531668356128326,
-        0.04809580910551072,
-        0.005400916891172747,
-        0.008569210547269274,
-        0.0006746679728140707,
-        0.0032518153577277766,
-        5.4544504938404956e-05,
-        0.00032999709555339094
+        0.046778814625518424,
+        0.13520195962486664,
+        0.025070238333792405,
+        0.18502851952095328,
+        0.03857670287836908,
+        0.002920356454572286,
+        0.02016734810252417,
+        0.15154566092604063,
+        0.026505994874124524,
+        0.1930491370139806,
+        0.033831755155204826,
+        0.002081470579174197,
+        0.00044549580548308975,
+        3.435246946504423e-05,
+        0.001648712293843849,
+        0.05129485982494425,
+        0.005220338508276866,
+        0.008511309756377015,
+        0.0007440640657233328,
+        0.002896375405423546,
+        2.986522474565751e-05,
+        0.0003051973136650476,
+        0.04969117351878282,
+        0.005659416875408252,
+        0.009086564455265223,
+        0.0006842955725429707,
+        0.0026017848909982645,
+        5.341919663075412e-05,
+        0.00033481673330301563
       ]
     },
-    "sample_time_secs": 526.121621446,
+    "sample_time_secs": 34096.197176314,
     "thresholds": {
       "weighted_rms_limit": 1.5,
       "persistence_secs": 0.5
@@ -339,7 +339,7 @@ Starting seated (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Recreated 
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
-container "da3793ddd63db4444a489a9d6e0875216fd5c99d96b389c0e9f12fb9da33dbfa" exited with status code 2
+container "d4c0a9a10dd6f75977ab097a62c3c500bba9192d8de3e347a63777cacda27c3a" exited with status code 2
 Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/seated/report.json
 {
   "startup_balance_required": true,
@@ -364,7 +364,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
   "seconds": 0.0,
   "lowstate": false,
   "hardware_authorization": false,
-  "session_id": "sim-dc24591642e7",
+  "session_id": "sim-d8541e734c6c",
   "pose": "seated",
   "scene": null,
   "safety_checks": true,
@@ -429,13 +429,13 @@ Starting supine (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-net-1 Started 
  Container g1-desktop-sim-sim-1 Starting 
  Container g1-desktop-sim-sim-1 Started 
- Container g1-desktop-sim-sim-1 Running 
  Container g1-desktop-sim-net-1 Running 
+ Container g1-desktop-sim-sim-1 Running 
  Container g1-desktop-sim-submission-1 Recreate 
  Container g1-desktop-sim-submission-1 Recreated 
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
-container "342b3236840f6ffa665ed5f1342dfb5e64b827a382d6faa2ce5bfbd974991c66" exited with status code 2
+container "cf9d49c42d3dfaa3083a744dea0b815ff7b2e29f5576da21a8428cfb72b215a4" exited with status code 2
 Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/supine/report.json
 {
   "startup_balance_required": true,
@@ -460,7 +460,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
   "seconds": 0.0,
   "lowstate": false,
   "hardware_authorization": false,
-  "session_id": "sim-f5d09e1c5a47",
+  "session_id": "sim-3f3d123cb2b4",
   "pose": "supine",
   "scene": null,
   "safety_checks": true,
@@ -531,7 +531,7 @@ Starting prone (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Recreated 
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
-container "456a825c6b3f2f7f0b3578c9fd6771271f2a1c002b03b96666d5ce580adb6820" exited with status code 2
+container "c9b7ab109e0a1822d0f8ffa36179acd714ee3f1e244f026d9d929e56c37bd913" exited with status code 2
 Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/prone/report.json
 {
   "startup_balance_required": true,
@@ -556,7 +556,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
   "seconds": 0.0,
   "lowstate": false,
   "hardware_authorization": false,
-  "session_id": "sim-cedfef8d032c",
+  "session_id": "sim-e4be7e0f7ee9",
   "pose": "prone",
   "scene": null,
   "safety_checks": true,
@@ -627,7 +627,7 @@ Starting left_side (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Recreated 
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
-container "9698de7e6b4eaf57ba6bfacd1c2a7b47c1170486839f273fb0b92246fea80316" exited with status code 2
+container "b145aef58df599f540efaf4a2ee7cdd5b566f8b0b7d3835223f5ea9118ffb85e" exited with status code 2
 Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/left_side/report.json
 {
   "startup_balance_required": true,
@@ -652,7 +652,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
   "seconds": 0.0,
   "lowstate": false,
   "hardware_authorization": false,
-  "session_id": "sim-791b92cffb58",
+  "session_id": "sim-b92fa9e48e5a",
   "pose": "left_side",
   "scene": null,
   "safety_checks": true,
@@ -723,7 +723,7 @@ Starting right_side (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1 Recreated 
  Container g1-desktop-sim-submission-1 Starting 
  Container g1-desktop-sim-submission-1 Started 
-container "c349676140ca0289e488e6d13168c2ec406330994ebc4fd9052f3bb26258a71a" exited with status code 2
+container "063e4431a6d8240457f45cd7ddaf9ddbf75700ea05688971d5df7589d3341db1" exited with status code 2
 Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/right_side/report.json
 {
   "startup_balance_required": true,
@@ -748,7 +748,7 @@ Report: /Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfac
   "seconds": 0.0,
   "lowstate": false,
   "hardware_authorization": false,
-  "session_id": "sim-6ffbbcc88aa2",
+  "session_id": "sim-c0cd5c5415be",
   "pose": "right_side",
   "scene": null,
   "safety_checks": true,

@@ -1,0 +1,1049 @@
+{
+ "run": "hw-01",
+ "image": {
+  "tag": "rld2-g1:hw-01",
+  "platform": "linux/arm64",
+  "entrypoint": [
+   "/bin/bash",
+   "/submission/entrypoint.sh"
+  ],
+  "image_id": "sha256:5527f3a64ad95a7bcea62b6f9b6e5cb28e55268a03d23108676755dc03d8cc4b",
+  "submission_tar_sha256": "cffc7aca9be6fb513b50f05e6a92dc34aa17d03bcaed8a25604a620801528dd8",
+  "submission_tar_bytes": 231954944,
+  "repository_commit": "98c230785dff7cb74c14a5f84f4f0e774ce2ccb3",
+  "policy_sha256": "882e8cecf5b915813588dc5bcf05bb153689d3e09c0c5708cf2754d4d7c048e3"
+ },
+ "selftest": {
+  "deadline_ms": 200.0,
+  "inference_ms": {
+   "max": 0.3711,
+   "mean": 0.2407,
+   "p99": 0.2895
+  },
+  "layer_sizes": [
+   98,
+   512,
+   256,
+   128,
+   29
+  ],
+  "numpy": "1.17.4",
+  "policy_sha256": "882e8cecf5b915813588dc5bcf05bb153689d3e09c0c5708cf2754d4d7c048e3",
+  "python": "3.8.10",
+  "selftest": "ok",
+  "tick_ms": {
+   "max": 0.5673,
+   "mean": 0.3426,
+   "p99": 0.449
+  }
+ },
+ "training": [
+  {
+   "run": "hw_v1_s0",
+   "recipe": "hw_v1",
+   "seed": 0,
+   "commit": "dc76c3c",
+   "gpu": "NVIDIA GeForce RTX 4090",
+   "startup_s": 78.53888463973999,
+   "total_wall_s": 1800.5452151298523,
+   "first_pass_wall_min": 8.877106722195943,
+   "first_pass_train_min": 7.568125331401825,
+   "first_pass_iteration": 996,
+   "checkpoints": 58,
+   "passes_after_10min": 5,
+   "evals_after_10min": 38,
+   "pooled_failures_after_10min": 78,
+   "pooled_robots_after_10min": 77824
+  },
+  {
+   "run": "hw_v3_s0",
+   "recipe": "hw_v3",
+   "seed": 0,
+   "commit": "cf7fe82",
+   "gpu": "NVIDIA GeForce RTX 4090",
+   "startup_s": 79.55943059921265,
+   "total_wall_s": 1800.5073759555817,
+   "first_pass_wall_min": 6.884157387415568,
+   "first_pass_train_min": 5.558166897296905,
+   "first_pass_iteration": 727,
+   "checkpoints": 59,
+   "passes_after_10min": 6,
+   "evals_after_10min": 39,
+   "pooled_failures_after_10min": 48,
+   "pooled_robots_after_10min": 79872
+  },
+  {
+   "run": "hw_v3_s1",
+   "recipe": "hw_v3",
+   "seed": 1,
+   "commit": "cf7fe82",
+   "gpu": "NVIDIA GeForce RTX 4090",
+   "startup_s": 120.91496324539185,
+   "total_wall_s": 2100.5473709106445,
+   "first_pass_wall_min": 13.094348561763763,
+   "first_pass_train_min": 11.079099297523499,
+   "first_pass_iteration": 1430,
+   "checkpoints": 67,
+   "passes_after_10min": 13,
+   "evals_after_10min": 47,
+   "pooled_failures_after_10min": 46,
+   "pooled_robots_after_10min": 96256
+  }
+ ],
+ "stress": [
+  {
+   "mode": "as deployed",
+   "level": "stress",
+   "pushes": false,
+   "robots": 16384,
+   "falls": 14,
+   "thrash_stops": 3,
+   "base_spin_stops": 5,
+   "seeds": [
+    9001,
+    9002,
+    9003,
+    9004,
+    9005,
+    9006,
+    9007,
+    9008
+   ],
+   "walk_err": 0.15385612845420837,
+   "turn_err": 0.18723206222057343,
+   "stand_err": 0.09630502760410309
+  },
+  {
+   "mode": "as deployed",
+   "level": "train",
+   "pushes": false,
+   "robots": 8192,
+   "falls": 0,
+   "thrash_stops": 0,
+   "base_spin_stops": 0,
+   "seeds": [
+    9001,
+    9002,
+    9003,
+    9004
+   ],
+   "walk_err": 0.09697897732257843,
+   "turn_err": 0.1333797425031662,
+   "stand_err": 0.07670581340789795
+  },
+  {
+   "mode": "as deployed",
+   "level": "stress",
+   "pushes": true,
+   "robots": 2048,
+   "falls": 5,
+   "thrash_stops": 1,
+   "base_spin_stops": 5,
+   "seeds": [
+    9001
+   ],
+   "walk_err": 0.24938449263572693,
+   "turn_err": 0.20019616186618805,
+   "stand_err": 0.09540336579084396
+  },
+  {
+   "mode": "host clip, no ankle budget",
+   "level": "stress",
+   "pushes": false,
+   "robots": 16384,
+   "falls": 10,
+   "thrash_stops": 3,
+   "base_spin_stops": 5,
+   "seeds": [
+    9001,
+    9002,
+    9003,
+    9004,
+    9005,
+    9006,
+    9007,
+    9008
+   ],
+   "walk_err": 0.15268917381763458,
+   "turn_err": 0.18790248036384583,
+   "stand_err": 0.09495499730110168
+  },
+  {
+   "mode": "plain schedule",
+   "level": "stress",
+   "pushes": false,
+   "robots": 16384,
+   "falls": 5,
+   "thrash_stops": 1,
+   "base_spin_stops": 0,
+   "seeds": [
+    9001,
+    9002,
+    9003,
+    9004,
+    9005,
+    9006,
+    9007,
+    9008
+   ],
+   "walk_err": 0.1503535956144333,
+   "turn_err": 0.2105378806591034,
+   "stand_err": 0.09480097889900208
+  },
+  {
+   "mode": "plain schedule",
+   "level": "train",
+   "pushes": false,
+   "robots": 8192,
+   "falls": 0,
+   "thrash_stops": 0,
+   "base_spin_stops": 0,
+   "seeds": [
+    9001,
+    9002,
+    9003,
+    9004
+   ],
+   "walk_err": 0.09481144696474075,
+   "turn_err": 0.14722295105457306,
+   "stand_err": 0.07625953108072281
+  },
+  {
+   "mode": "plain schedule",
+   "level": "stress",
+   "pushes": true,
+   "robots": 2048,
+   "falls": 4,
+   "thrash_stops": 1,
+   "base_spin_stops": 1,
+   "seeds": [
+    9001
+   ],
+   "walk_err": 0.24635469913482666,
+   "turn_err": 0.22018100321292877,
+   "stand_err": 0.09374178200960159
+  }
+ ],
+ "harness": {
+  "harness_hanging_arms": {
+   "runs": 1,
+   "passed": 1,
+   "torque": 0.859,
+   "thrash": 0.9354,
+   "tilt": 0.1195,
+   "handoff_tilt": 0.1126,
+   "handoff_speed": 0.24,
+   "handoff_drift": 0.201,
+   "runs_with_warnings": 0,
+   "statuses": [
+    "within_limits"
+   ],
+   "joint_limit_margin_min": 0.4468,
+   "request_torque_peak_fraction": 0.8,
+   "runs_with_a_command_over_rating": 0,
+   "commands_over_rating": 0,
+   "plant_demand_peak_fraction": 0.8634,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 0
+  },
+  "harness_latency_plus_1_step": {
+   "runs": 1,
+   "passed": 1,
+   "torque": 0.9,
+   "thrash": 0.6571,
+   "tilt": 0.1037,
+   "handoff_tilt": 0.1037,
+   "handoff_speed": 0.13,
+   "handoff_drift": 0.075,
+   "runs_with_warnings": 0,
+   "statuses": [
+    "within_limits"
+   ],
+   "joint_limit_margin_min": 0.4414,
+   "request_torque_peak_fraction": 0.9251,
+   "runs_with_a_command_over_rating": 0,
+   "commands_over_rating": 0,
+   "plant_demand_peak_fraction": 0.8987,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 0
+  },
+  "harness_latency_plus_2_steps": {
+   "runs": 1,
+   "passed": 1,
+   "torque": 0.9,
+   "thrash": 0.5116,
+   "tilt": 0.1169,
+   "handoff_tilt": 0.1169,
+   "handoff_speed": 0.136,
+   "handoff_drift": 0.079,
+   "runs_with_warnings": 0,
+   "statuses": [
+    "within_limits"
+   ],
+   "joint_limit_margin_min": 0.4399,
+   "request_torque_peak_fraction": 0.9095,
+   "runs_with_a_command_over_rating": 0,
+   "commands_over_rating": 0,
+   "plant_demand_peak_fraction": 0.8955,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 0
+  },
+  "harness_locked_waist": {
+   "runs": 1,
+   "passed": 1,
+   "torque": 0.8416,
+   "thrash": 0.8642,
+   "tilt": 0.119,
+   "handoff_tilt": 0.0878,
+   "handoff_speed": 0.102,
+   "handoff_drift": 0.059,
+   "runs_with_warnings": 0,
+   "statuses": [
+    "within_limits"
+   ],
+   "joint_limit_margin_min": 0.442,
+   "request_torque_peak_fraction": 0.8,
+   "runs_with_a_command_over_rating": 0,
+   "commands_over_rating": 0,
+   "plant_demand_peak_fraction": 0.8452,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 0
+  },
+  "harness_no_pushes": {
+   "runs": 128,
+   "passed": 128,
+   "torque": 0.9534,
+   "thrash": 1.0569,
+   "tilt": 0.2187,
+   "handoff_tilt": 0.2186,
+   "handoff_speed": 0.611,
+   "handoff_drift": 0.829,
+   "runs_with_warnings": 0,
+   "statuses": [
+    "within_limits"
+   ],
+   "joint_limit_margin_min": 0.3849,
+   "request_torque_peak_fraction": 0.8442,
+   "runs_with_a_command_over_rating": 0,
+   "commands_over_rating": 0,
+   "plant_demand_peak_fraction": 0.9586,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 0
+  },
+  "harness_no_pushes_latency_plus_1_step": {
+   "runs": 64,
+   "passed": 64,
+   "torque": 1.01,
+   "thrash": 1.1185,
+   "tilt": 0.2631,
+   "handoff_tilt": 0.2629,
+   "handoff_speed": 0.805,
+   "handoff_drift": 0.675,
+   "runs_with_warnings": 2,
+   "statuses": [
+    "within_limits"
+   ],
+   "joint_limit_margin_min": 0.0594,
+   "request_torque_peak_fraction": 1.0021,
+   "runs_with_a_command_over_rating": 1,
+   "commands_over_rating": 1,
+   "plant_demand_peak_fraction": 1.0142,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 6
+  },
+  "harness_no_pushes_latency_plus_2_steps": {
+   "runs": 64,
+   "passed": 64,
+   "torque": 0.969,
+   "thrash": 1.1298,
+   "tilt": 0.2715,
+   "handoff_tilt": 0.2706,
+   "handoff_speed": 0.956,
+   "handoff_drift": 0.783,
+   "runs_with_warnings": 5,
+   "statuses": [
+    "within_limits"
+   ],
+   "joint_limit_margin_min": 0.0251,
+   "request_torque_peak_fraction": 1.061,
+   "runs_with_a_command_over_rating": 5,
+   "commands_over_rating": 6,
+   "plant_demand_peak_fraction": 0.9744,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 0
+  },
+  "harness_nominal": {
+   "runs": 6,
+   "passed": 1,
+   "torque": 0.859,
+   "thrash": 0.9351,
+   "tilt": 0.1195,
+   "handoff_tilt": 0.0941,
+   "handoff_speed": 0.124,
+   "handoff_drift": 0.072,
+   "runs_with_warnings": 0,
+   "statuses": [
+    "no_command",
+    "within_limits"
+   ],
+   "joint_limit_margin_min": 0.4468,
+   "request_torque_peak_fraction": 0.8,
+   "runs_with_a_command_over_rating": 0,
+   "commands_over_rating": 0,
+   "plant_demand_peak_fraction": 0.8633,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 0
+  },
+  "harness_seeds": {
+   "runs": 64,
+   "passed": 64,
+   "torque": 1.0182,
+   "thrash": 1.3761,
+   "tilt": 0.274,
+   "handoff_tilt": 0.1738,
+   "handoff_speed": 0.463,
+   "handoff_drift": 0.412,
+   "runs_with_warnings": 1,
+   "statuses": [
+    "within_limits"
+   ],
+   "joint_limit_margin_min": 0.0462,
+   "request_torque_peak_fraction": 0.8436,
+   "runs_with_a_command_over_rating": 0,
+   "commands_over_rating": 0,
+   "plant_demand_peak_fraction": 1.0283,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 6
+  },
+  "harness_seeds_1000_up": {
+   "runs": 256,
+   "passed": 256,
+   "torque": 1.0341,
+   "thrash": 1.3722,
+   "tilt": 0.2717,
+   "handoff_tilt": 0.2716,
+   "handoff_speed": 0.85,
+   "handoff_drift": 0.647,
+   "runs_with_warnings": 3,
+   "statuses": [
+    "within_limits"
+   ],
+   "joint_limit_margin_min": 0.0334,
+   "request_torque_peak_fraction": 0.918,
+   "runs_with_a_command_over_rating": 0,
+   "commands_over_rating": 0,
+   "plant_demand_peak_fraction": 1.048,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 6
+  },
+  "harness_seeds_hard": {
+   "runs": 32,
+   "passed": 32,
+   "torque": 1.1623,
+   "thrash": 1.8912,
+   "tilt": 0.3315,
+   "handoff_tilt": 0.1742,
+   "handoff_speed": 0.413,
+   "handoff_drift": 0.451,
+   "runs_with_warnings": 8,
+   "statuses": [
+    "within_limits"
+   ],
+   "joint_limit_margin_min": 0.0013,
+   "request_torque_peak_fraction": 0.9762,
+   "runs_with_a_command_over_rating": 0,
+   "commands_over_rating": 0,
+   "plant_demand_peak_fraction": 1.1628,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 16
+  },
+  "harness_seeds_hard_1000_up": {
+   "runs": 128,
+   "passed": 128,
+   "torque": 1.1034,
+   "thrash": 2.1625,
+   "tilt": 0.3674,
+   "handoff_tilt": 0.2684,
+   "handoff_speed": 0.864,
+   "handoff_drift": 0.787,
+   "runs_with_warnings": 26,
+   "statuses": [
+    "within_limits"
+   ],
+   "joint_limit_margin_min": -0.0125,
+   "request_torque_peak_fraction": 1.0694,
+   "runs_with_a_command_over_rating": 2,
+   "commands_over_rating": 2,
+   "plant_demand_peak_fraction": 1.121,
+   "plant_demand_over_rating_ms_median": 0,
+   "plant_demand_over_rating_ms_max": 16
+  }
+ },
+ "path_no_pushes": [
+  {
+   "segment": "stand 10 s",
+   "ahead": [
+    -0.014,
+    0.184,
+    0.745
+   ],
+   "left": [
+    -0.032,
+    0.02
+   ],
+   "left_extremes": [
+    -0.074,
+    0.062
+   ],
+   "heading": [
+    -0.122,
+    0.094
+   ]
+  },
+  {
+   "segment": "walk 0.3 m/s, 5 s",
+   "ahead": [
+    1.158,
+    1.676,
+    2.3
+   ],
+   "left": [
+    -0.183,
+    0.261
+   ],
+   "left_extremes": [
+    -0.325,
+    0.421
+   ],
+   "heading": [
+    -0.103,
+    0.09
+   ]
+  },
+  {
+   "segment": "walk 0.5 m/s, 4 s",
+   "ahead": [
+    3.034,
+    4.035,
+    4.587
+   ],
+   "left": [
+    -0.408,
+    0.502
+   ],
+   "left_extremes": [
+    -0.762,
+    0.77
+   ],
+   "heading": [
+    -0.082,
+    0.089
+   ]
+  },
+  {
+   "segment": "stand 3 s",
+   "ahead": [
+    3.358,
+    4.615,
+    5.082
+   ],
+   "left": [
+    -0.469,
+    0.556
+   ],
+   "left_extremes": [
+    -1.013,
+    0.855
+   ],
+   "heading": [
+    -0.197,
+    0.241
+   ]
+  },
+  {
+   "segment": "turn left 0.4 rad/s, 6 s",
+   "ahead": [
+    3.451,
+    4.874,
+    5.319
+   ],
+   "left": [
+    -0.356,
+    0.897
+   ],
+   "left_extremes": [
+    -0.656,
+    1.245
+   ],
+   "heading": [
+    2.312,
+    2.509
+   ]
+  },
+  {
+   "segment": "stand 3 s",
+   "ahead": [
+    3.434,
+    4.852,
+    5.305
+   ],
+   "left": [
+    -0.326,
+    0.936
+   ],
+   "left_extremes": [
+    -0.631,
+    1.27
+   ],
+   "heading": [
+    2.376,
+    2.609
+   ]
+  },
+  {
+   "segment": "turn right 0.4 rad/s, 6 s",
+   "ahead": [
+    3.34,
+    5.001,
+    5.474
+   ],
+   "left": [
+    -0.211,
+    1.413
+   ],
+   "left_extremes": [
+    -0.357,
+    1.755
+   ],
+   "heading": [
+    -0.114,
+    0.114
+   ]
+  }
+ ],
+ "nominal_tracking": [
+  {
+   "command": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "seconds": 10.0,
+   "mean_vx": -0.0,
+   "mean_vy": -0.0,
+   "mean_wz": 0.001,
+   "vx_error": -0.0,
+   "wz_error": 0.001,
+   "end_pose": [
+    -0.005,
+    -0.001,
+    0.002
+   ]
+  },
+  {
+   "command": [
+    0.3,
+    0.0,
+    0.0
+   ],
+   "seconds": 5.0,
+   "mean_vx": 0.343,
+   "mean_vy": 0.0,
+   "mean_wz": -0.001,
+   "vx_error": 0.043,
+   "wz_error": -0.001,
+   "end_pose": [
+    1.367,
+    0.078,
+    0.009
+   ]
+  },
+  {
+   "command": [
+    0.5,
+    0.0,
+    0.0
+   ],
+   "seconds": 4.0,
+   "mean_vx": 0.573,
+   "mean_vy": 0.001,
+   "mean_wz": 0.007,
+   "vx_error": 0.073,
+   "wz_error": 0.007,
+   "end_pose": [
+    3.493,
+    0.067,
+    0.003
+   ]
+  },
+  {
+   "command": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "seconds": 3.0,
+   "mean_vx": -0.038,
+   "mean_vy": 0.019,
+   "mean_wz": 0.001,
+   "vx_error": -0.038,
+   "wz_error": 0.001,
+   "end_pose": [
+    3.983,
+    0.06,
+    0.036
+   ]
+  },
+  {
+   "command": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "seconds": 6.0,
+   "mean_vx": 0.069,
+   "mean_vy": -0.033,
+   "mean_wz": 0.396,
+   "vx_error": 0.069,
+   "wz_error": -0.004,
+   "end_pose": [
+    4.252,
+    0.285,
+    2.405
+   ]
+  },
+  {
+   "command": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "seconds": 3.0,
+   "mean_vx": 0.008,
+   "mean_vy": -0.017,
+   "mean_wz": 0.016,
+   "vx_error": 0.008,
+   "wz_error": 0.016,
+   "end_pose": [
+    4.228,
+    0.308,
+    2.493
+   ]
+  },
+  {
+   "command": [
+    0.0,
+    0.0,
+    -0.4
+   ],
+   "seconds": 6.0,
+   "mean_vx": 0.072,
+   "mean_vy": 0.035,
+   "mean_wz": -0.41,
+   "vx_error": 0.072,
+   "wz_error": -0.01,
+   "end_pose": [
+    4.252,
+    0.631,
+    -0.004
+   ]
+  }
+ ],
+ "nominal_final_position": [
+  4.273209478460547,
+  0.6314123795380944,
+  0.7633382254542055
+ ],
+ "official_standing": {
+  "local/": [
+   {
+    "run": "sim/run-01",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273210107541144,
+     0.6314124130352639,
+     0.7633382258422867
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "sim/run-02",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273209569106177,
+     0.6314128929163335,
+     0.7633382258499198
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "sim/run-03",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.259198555173291,
+     0.6670413625126209,
+     0.7633381590104585
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "sim/run-04",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3000,
+    "warnings": 0,
+    "final_position": [
+     4.274193014660591,
+     0.6226808454676779,
+     0.7633382255502359
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "sim/run-05",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.2732101815104455,
+     0.6314127591801963,
+     0.7633382255243968
+    ],
+    "thrash_event": false
+   }
+  ],
+  "ci/": [
+   {
+    "run": "ci/sim/run-01",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273209150865052,
+     0.6314124131102042,
+     0.7633382259086496
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "ci/sim/run-02",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273209936840502,
+     0.6314128470122972,
+     0.7633382258398804
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "ci/sim/run-03",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.27320987274283,
+     0.631412555188149,
+     0.76333822559524
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "ci/sim/run-04",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273209846337381,
+     0.6314124094523418,
+     0.7633382261645559
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "ci/sim/run-05",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273210128136386,
+     0.6314131338616286,
+     0.7633382260896534
+    ],
+    "thrash_event": false
+   }
+  ]
+ },
+ "official_counterfactuals": {
+  "local/": [
+   {
+    "run": "sim-cf/run-01",
+    "builder_check": "review_required",
+    "poses": [
+     {
+      "pose": "standing",
+      "status": "within_limits",
+      "reason": null,
+      "commands": 3001,
+      "seconds": 60.00000000002736,
+      "handoff": 2.0000000000000013,
+      "warnings": 0
+     },
+     {
+      "pose": "seated",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "supine",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "prone",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "left_side",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "right_side",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     }
+    ]
+   }
+  ],
+  "ci/": [
+   {
+    "run": "ci/sim-cf/run-01",
+    "builder_check": "review_required",
+    "poses": [
+     {
+      "pose": "standing",
+      "status": "within_limits",
+      "reason": null,
+      "commands": 3001,
+      "seconds": 60.00000000002736,
+      "handoff": 2.0000000000000013,
+      "warnings": 0
+     },
+     {
+      "pose": "seated",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "supine",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "prone",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "left_side",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     },
+     {
+      "pose": "right_side",
+      "status": "no_command",
+      "reason": null,
+      "commands": 0,
+      "seconds": 0.0,
+      "handoff": null,
+      "warnings": 0
+     }
+    ]
+   }
+  ]
+ }
+}

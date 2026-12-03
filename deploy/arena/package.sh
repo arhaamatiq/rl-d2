@@ -53,12 +53,14 @@ for f in "$run"/image.json "$run"/selftest.json "$run"/summary.md "$run"/summary
          "$run"/stress_eval*.json "$run"/harness_*.json; do
   [[ -f "$f" ]] && cp "$f" "$top/evidence/"
 done
-# Official simulator outputs: the submitted archive on the build machine (sim, sim-cf)
-# and the CI rebuild on native arm64 Linux (ci/).
-for d in sim sim-cf ci; do
+# Official simulator outputs: the submitted archive on the build machine (sim, sim-cf),
+# the hosted archive as CI downloaded it (hosted/), the CI rebuild on native arm64 Linux
+# (ci/), and the harness batches outside the matrix (sensitivity/).
+for d in sim sim-cf ci hosted sensitivity; do
   [[ -d "$run/$d" ]] || continue
   (cd "$run/$d" && find . \( -name 'report.json' -o -name 'builder-check.json' -o -name 'summary.json' \
-     -o -name 'policy.log' -o -name 'commands.txt' -o -name 'image.json' -o -name 'selftest.json' \) -print0 \
+     -o -name 'policy.log' -o -name 'commands.txt' -o -name 'image.json' -o -name 'selftest.json' \
+     -o -name 'harness_*.json' -o -name 'SOURCE.md' \) -print0 \
      | rsync -a --from0 --files-from=- . "$top/evidence/$d/")
 done
 zip_path="$run/rld2-g1-$name.zip"

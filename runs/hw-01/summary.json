@@ -7,18 +7,18 @@
    "/bin/bash",
    "/submission/entrypoint.sh"
   ],
-  "image_id": "sha256:5527f3a64ad95a7bcea62b6f9b6e5cb28e55268a03d23108676755dc03d8cc4b",
-  "submission_tar_sha256": "cffc7aca9be6fb513b50f05e6a92dc34aa17d03bcaed8a25604a620801528dd8",
-  "submission_tar_bytes": 231954944,
-  "repository_commit": "98c230785dff7cb74c14a5f84f4f0e774ce2ccb3",
+  "image_id": "sha256:7d9d820a4cd495a4084a286ccfad079768351ef21b2e584c404a95c902ffd025",
+  "submission_tar_sha256": "b2359a98a04cd369bdf116585a9794e45553b41d3eba500155201fb533742a8b",
+  "submission_tar_bytes": 231943680,
+  "repository_commit": "6480e4eeff537e226c264e9659db484f0c8b21d1",
   "policy_sha256": "882e8cecf5b915813588dc5bcf05bb153689d3e09c0c5708cf2754d4d7c048e3"
  },
  "selftest": {
   "deadline_ms": 200.0,
   "inference_ms": {
-   "max": 0.3711,
-   "mean": 0.2407,
-   "p99": 0.2895
+   "max": 0.3689,
+   "mean": 0.2362,
+   "p99": 0.2748
   },
   "layer_sizes": [
    98,
@@ -32,9 +32,9 @@
   "python": "3.8.10",
   "selftest": "ok",
   "tick_ms": {
-   "max": 0.5673,
-   "mean": 0.3426,
-   "p99": 0.449
+   "max": 0.8875,
+   "mean": 0.3353,
+   "p99": 0.4119
   }
  },
  "training": [
@@ -95,10 +95,10 @@
    "mode": "as deployed",
    "level": "stress",
    "pushes": false,
-   "robots": 16384,
-   "falls": 14,
-   "thrash_stops": 3,
-   "base_spin_stops": 5,
+   "robots": 81920,
+   "falls": 43,
+   "thrash_stops": 7,
+   "base_spin_stops": 36,
    "seeds": [
     9001,
     9002,
@@ -107,11 +107,43 @@
     9005,
     9006,
     9007,
-    9008
+    9008,
+    9009,
+    9010,
+    9011,
+    9012,
+    9013,
+    9014,
+    9015,
+    9016,
+    9017,
+    9018,
+    9019,
+    9020,
+    9021,
+    9022,
+    9023,
+    9024,
+    9025,
+    9026,
+    9027,
+    9028,
+    9029,
+    9030,
+    9031,
+    9032,
+    9033,
+    9034,
+    9035,
+    9036,
+    9037,
+    9038,
+    9039,
+    9040
    ],
-   "walk_err": 0.15385612845420837,
-   "turn_err": 0.18723206222057343,
-   "stand_err": 0.09630502760410309
+   "walk_err": 0.1549675166606903,
+   "turn_err": 0.1882847398519516,
+   "stand_err": 0.09695360064506531
   },
   {
    "mode": "as deployed",
@@ -127,27 +159,27 @@
     9003,
     9004
    ],
-   "walk_err": 0.09697897732257843,
-   "turn_err": 0.1333797425031662,
-   "stand_err": 0.07670581340789795
+   "walk_err": 0.09693381935358047,
+   "turn_err": 0.13339245319366455,
+   "stand_err": 0.07684449851512909
   },
   {
    "mode": "as deployed",
    "level": "stress",
    "pushes": true,
    "robots": 2048,
-   "falls": 5,
+   "falls": 10,
    "thrash_stops": 1,
-   "base_spin_stops": 5,
+   "base_spin_stops": 1,
    "seeds": [
     9001
    ],
-   "walk_err": 0.24938449263572693,
-   "turn_err": 0.20019616186618805,
-   "stand_err": 0.09540336579084396
+   "walk_err": 0.24902746081352234,
+   "turn_err": 0.19992941617965698,
+   "stand_err": 0.09528616070747375
   },
   {
-   "mode": "host clip, no ankle budget",
+   "mode": "host clip, no torque budget",
    "level": "stress",
    "pushes": false,
    "robots": 16384,
@@ -463,20 +495,36 @@
    "torque": 1.1034,
    "thrash": 2.1625,
    "tilt": 0.3674,
-   "handoff_tilt": 0.2684,
+   "handoff_tilt": 0.2678,
    "handoff_speed": 0.864,
    "handoff_drift": 0.787,
-   "runs_with_warnings": 26,
+   "runs_with_warnings": 25,
    "statuses": [
     "within_limits"
    ],
    "joint_limit_margin_min": -0.0125,
-   "request_torque_peak_fraction": 1.0694,
-   "runs_with_a_command_over_rating": 2,
-   "commands_over_rating": 2,
+   "request_torque_peak_fraction": 0.9935,
+   "runs_with_a_command_over_rating": 0,
+   "commands_over_rating": 0,
    "plant_demand_peak_fraction": 1.121,
    "plant_demand_over_rating_ms_median": 0,
    "plant_demand_over_rating_ms_max": 16
+  }
+ },
+ "sensitivity": {
+  "harness_seeds_hard_1000_up_latency_plus_1_step": {
+   "runs": 128,
+   "passed": 127,
+   "runs_with_a_command_over_rating": 29,
+   "request_torque_peak_fraction": 1.3135,
+   "tilt": 1.3892
+  },
+  "harness_seeds_hard_1000_up_latency_plus_2_steps": {
+   "runs": 128,
+   "passed": 128,
+   "runs_with_a_command_over_rating": 83,
+   "request_torque_peak_fraction": 1.6868,
+   "tilt": 0.5195
   }
  },
  "path_no_pushes": [
@@ -761,14 +809,14 @@
     "builder_check": "simulation_checks_complete",
     "status": "within_limits",
     "reason": null,
-    "seconds": 60.00000000002736,
+    "seconds": 59.920000000027265,
     "handoff": 2.0000000000000013,
-    "commands": 3001,
+    "commands": 2994,
     "warnings": 0,
     "final_position": [
-     4.273210107541144,
-     0.6314124130352639,
-     0.7633382258422867
+     4.327829656362217,
+     0.6250039964044082,
+     0.7633009734674734
     ],
     "thrash_event": false
    },
@@ -782,9 +830,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.273209569106177,
-     0.6314128929163335,
-     0.7633382258499198
+     4.2495628448727265,
+     0.6887181950728261,
+     0.7633364908897076
     ],
     "thrash_event": false
    },
@@ -798,9 +846,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.259198555173291,
-     0.6670413625126209,
-     0.7633381590104585
+     4.273209751951663,
+     0.6314126295789824,
+     0.7633382262789821
     ],
     "thrash_event": false
    },
@@ -811,12 +859,12 @@
     "reason": null,
     "seconds": 60.00000000002736,
     "handoff": 2.0000000000000013,
-    "commands": 3000,
+    "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.274193014660591,
-     0.6226808454676779,
-     0.7633382255502359
+     4.24789016256119,
+     0.688558424198732,
+     0.763338225219947
     ],
     "thrash_event": false
    },
@@ -825,14 +873,14 @@
     "builder_check": "simulation_checks_complete",
     "status": "within_limits",
     "reason": null,
-    "seconds": 60.00000000002736,
+    "seconds": 59.920000000027265,
     "handoff": 2.0000000000000013,
-    "commands": 3001,
+    "commands": 2996,
     "warnings": 0,
     "final_position": [
-     4.2732101815104455,
-     0.6314127591801963,
-     0.7633382255243968
+     4.322933332695844,
+     0.5702302815127694,
+     0.7633009741573299
     ],
     "thrash_event": false
    }
@@ -848,9 +896,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.273209150865052,
-     0.6314124131102042,
-     0.7633382259086496
+     4.273209616231999,
+     0.6314124625957,
+     0.7633382256964385
     ],
     "thrash_event": false
    },
@@ -864,9 +912,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.273209936840502,
-     0.6314128470122972,
-     0.7633382258398804
+     4.273209688769455,
+     0.6314123335026844,
+     0.7633382262321782
     ],
     "thrash_event": false
    },
@@ -880,9 +928,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.27320987274283,
-     0.631412555188149,
-     0.76333822559524
+     4.2703705292279555,
+     0.6152303249089723,
+     0.7633381595333997
     ],
     "thrash_event": false
    },
@@ -896,9 +944,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.273209846337381,
-     0.6314124094523418,
-     0.7633382261645559
+     4.2733340284220045,
+     0.6312120099286525,
+     0.7633359773278034
     ],
     "thrash_event": false
    },
@@ -912,9 +960,9 @@
     "commands": 3001,
     "warnings": 0,
     "final_position": [
-     4.273210128136386,
-     0.6314131338616286,
-     0.7633382260896534
+     4.2747678276451175,
+     0.6317069072361118,
+     0.7633383035895217
     ],
     "thrash_event": false
    }

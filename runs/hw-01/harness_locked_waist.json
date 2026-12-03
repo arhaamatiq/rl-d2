@@ -126,8 +126,8 @@
     "left_ankle_pitch",
     "right_ankle_pitch"
    ],
-   "infer_ms_mean": 0.0383,
-   "infer_ms_max": 0.2009,
+   "infer_ms_mean": 0.0453,
+   "infer_ms_max": 0.1296,
    "decimation": 1,
    "max_abs_action": 4.788
   },

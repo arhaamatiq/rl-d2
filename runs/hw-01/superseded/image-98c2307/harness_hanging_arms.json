@@ -1,0 +1,294 @@
+[
+ {
+  "pose": "standing",
+  "seed": null,
+  "passed": true,
+  "status": "within_limits",
+  "reason": null,
+  "detail": null,
+  "stop_time": null,
+  "seconds": 60.0,
+  "commands": 3001,
+  "handoff": 2.0000000000000013,
+  "coverage_problem": null,
+  "margins": {
+   "torque_peak_fraction_of_limit": 0.859,
+   "torque_tightest_joint": "left_ankle_pitch",
+   "torque_peak_nm": 30.07,
+   "request_torque_peak_fraction_of_rating": 0.8,
+   "request_torque_tightest_joint": "right_ankle_pitch",
+   "request_commands_over_rating": 0,
+   "request_torque_fraction_per_joint": {
+    "left_hip_pitch": 0.421,
+    "left_hip_roll": 0.195,
+    "left_hip_yaw": 0.188,
+    "left_knee": 0.469,
+    "left_ankle_pitch": 0.8,
+    "left_ankle_roll": 0.208,
+    "right_hip_pitch": 0.414,
+    "right_hip_roll": 0.211,
+    "right_hip_yaw": 0.207,
+    "right_knee": 0.451,
+    "right_ankle_pitch": 0.8,
+    "right_ankle_roll": 0.29,
+    "waist_yaw": 0.137,
+    "waist_roll": 0.263,
+    "waist_pitch": 0.37,
+    "left_shoulder_pitch": 0.282,
+    "left_shoulder_roll": 0.149,
+    "left_shoulder_yaw": 0.068,
+    "left_elbow": 0.153,
+    "left_wrist_roll": 0.05,
+    "left_wrist_pitch": 0.204,
+    "left_wrist_yaw": 0.137,
+    "right_shoulder_pitch": 0.271,
+    "right_shoulder_roll": 0.167,
+    "right_shoulder_yaw": 0.058,
+    "right_elbow": 0.164,
+    "right_wrist_roll": 0.071,
+    "right_wrist_pitch": 0.229,
+    "right_wrist_yaw": 0.146
+   },
+   "plant_demand_peak_fraction_of_rating": 0.8634,
+   "plant_demand_tightest_joint": "left_ankle_pitch",
+   "plant_demand_over_rating_ms": 0,
+   "joint_limit_margin_rad": 0.4468,
+   "joint_limit_tightest_joint": "left_hip_roll",
+   "target_limit_margin_rad": 0.0,
+   "target_limit_tightest_joint": "left_ankle_pitch",
+   "joint_speed_peak_fraction_of_rating": 0.6127,
+   "joint_speed_tightest_joint": "left_knee",
+   "base_angular_speed_peak_rad_s": 0.958,
+   "base_angular_speed_limit_rad_s": 6.0,
+   "thrash_peak_weighted_rms": 0.9354,
+   "thrash_limit_weighted_rms": 1.5,
+   "tilt_peak_rad": 0.1195,
+   "tilt_fall_limit_rad": 1.0,
+   "pelvis_height_min_m": 0.7482,
+   "pelvis_height_fall_limit_m": 0.28,
+   "handoff_tilt_peak_rad": 0.1126,
+   "handoff_speed_peak_mps": 0.24,
+   "handoff_drift_m": 0.201,
+   "per_joint_torque_fraction": {
+    "left_hip_pitch": 0.421,
+    "left_hip_roll": 0.195,
+    "left_hip_yaw": 0.191,
+    "left_knee": 0.469,
+    "left_ankle_pitch": 0.859,
+    "left_ankle_roll": 0.208,
+    "right_hip_pitch": 0.422,
+    "right_hip_roll": 0.211,
+    "right_hip_yaw": 0.211,
+    "right_knee": 0.366,
+    "right_ankle_pitch": 0.851,
+    "right_ankle_roll": 0.245,
+    "waist_yaw": 0.137,
+    "waist_roll": 0.325,
+    "waist_pitch": 0.399,
+    "left_shoulder_pitch": 0.288,
+    "left_shoulder_roll": 0.149,
+    "left_shoulder_yaw": 0.068,
+    "left_elbow": 0.153,
+    "left_wrist_roll": 0.05,
+    "left_wrist_pitch": 0.204,
+    "left_wrist_yaw": 0.137,
+    "right_shoulder_pitch": 0.271,
+    "right_shoulder_roll": 0.167,
+    "right_shoulder_yaw": 0.058,
+    "right_elbow": 0.164,
+    "right_wrist_roll": 0.071,
+    "right_wrist_pitch": 0.229,
+    "right_wrist_yaw": 0.146
+   }
+  },
+  "controller": {
+   "mode": "ACTIVE",
+   "reason": null,
+   "steps": 3001,
+   "schedule": "run1",
+   "handoff": true,
+   "handoff_from_flag": true,
+   "command": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "command_to_policy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "heading_hold": true,
+   "heading_error": 0.03,
+   "heading_error_max": 0.129,
+   "torque_limited_steps": 28,
+   "torque_limited_joints": [
+    "left_ankle_pitch",
+    "right_ankle_pitch"
+   ],
+   "infer_ms_mean": 0.0364,
+   "infer_ms_max": 0.0661,
+   "decimation": 1,
+   "max_abs_action": 4.594
+  },
+  "perturbation": {
+   "seed": null,
+   "latency_s": 0.003,
+   "latency_jitter_s": 0.0,
+   "foot_friction": null,
+   "gyro_noise": 0.0,
+   "joint_pos_noise": 0.0,
+   "joint_vel_noise": 0.0,
+   "imu_tilt_bias": [
+    0.0,
+    0.0
+   ],
+   "torso_mass_scale": 1.0,
+   "frictionloss_scale": 1.0,
+   "armature_scale": 1.0,
+   "drop_command_prob": 0.0,
+   "lock_waist": false,
+   "arm_start": "hanging",
+   "pushes": [],
+   "encoder_bias_max": null
+  },
+  "final_position": [
+   4.358985191274697,
+   0.6324065522304264,
+   0.763338211320766
+  ],
+  "warnings": {},
+  "controller_log": [
+   "[rld2] armed: robot is standing; policy running with a zero command until handoff",
+   "[rld2] host handoff reported; schedule 'run1' starts now"
+  ],
+  "tracking": [
+   {
+    "command": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "seconds": 10.0,
+    "mean_vx": -0.0,
+    "mean_vy": -0.003,
+    "mean_wz": -0.006,
+    "vx_error": -0.0,
+    "wz_error": -0.006,
+    "end_pose": [
+     0.059,
+     -0.004,
+     -0.07
+    ]
+   },
+   {
+    "command": [
+     0.3,
+     0.0,
+     0.0
+    ],
+    "seconds": 5.0,
+    "mean_vx": 0.343,
+    "mean_vy": 0.0,
+    "mean_wz": 0.003,
+    "vx_error": 0.043,
+    "wz_error": 0.003,
+    "end_pose": [
+     1.454,
+     0.074,
+     0.01
+    ]
+   },
+   {
+    "command": [
+     0.5,
+     0.0,
+     0.0
+    ],
+    "seconds": 4.0,
+    "mean_vx": 0.573,
+    "mean_vy": 0.001,
+    "mean_wz": 0.007,
+    "vx_error": 0.073,
+    "wz_error": 0.007,
+    "end_pose": [
+     3.58,
+     0.067,
+     0.005
+    ]
+   },
+   {
+    "command": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "seconds": 3.0,
+    "mean_vx": -0.038,
+    "mean_vy": 0.019,
+    "mean_wz": 0.001,
+    "vx_error": -0.038,
+    "wz_error": 0.001,
+    "end_pose": [
+     4.07,
+     0.06,
+     0.037
+    ]
+   },
+   {
+    "command": [
+     0.0,
+     0.0,
+     0.4
+    ],
+    "seconds": 6.0,
+    "mean_vx": 0.069,
+    "mean_vy": -0.033,
+    "mean_wz": 0.396,
+    "vx_error": 0.069,
+    "wz_error": -0.004,
+    "end_pose": [
+     4.339,
+     0.286,
+     2.406
+    ]
+   },
+   {
+    "command": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "seconds": 3.0,
+    "mean_vx": 0.008,
+    "mean_vy": -0.017,
+    "mean_wz": 0.016,
+    "vx_error": 0.008,
+    "wz_error": 0.016,
+    "end_pose": [
+     4.314,
+     0.309,
+     2.494
+    ]
+   },
+   {
+    "command": [
+     0.0,
+     0.0,
+     -0.4
+    ],
+    "seconds": 6.0,
+    "mean_vx": 0.072,
+    "mean_vy": 0.035,
+    "mean_wz": -0.41,
+    "vx_error": 0.072,
+    "wz_error": -0.01,
+    "end_pose": [
+     4.338,
+     0.632,
+     -0.002
+    ]
+   }
+  ]
+ }
+]

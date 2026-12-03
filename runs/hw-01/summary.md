@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| repository commit of the image build | `98c230785dff7cb74c14a5f84f4f0e774ce2ccb3` |
-| image id | `sha256:5527f3a64ad95a7bcea62b6f9b6e5cb28e55268a03d23108676755dc03d8cc4b` |
+| repository commit of the image build | `6480e4eeff537e226c264e9659db484f0c8b21d1` |
+| image id | `sha256:7d9d820a4cd495a4084a286ccfad079768351ef21b2e584c404a95c902ffd025` |
 | platform, entrypoint | linux/arm64, `/bin/bash /submission/entrypoint.sh` |
-| `submission.tar` sha256 | `cffc7aca9be6fb513b50f05e6a92dc34aa17d03bcaed8a25604a620801528dd8` |
-| `submission.tar` size | 232.0 MB |
+| `submission.tar` sha256 | `b2359a98a04cd369bdf116585a9794e45553b41d3eba500155201fb533742a8b` |
+| `submission.tar` size | 231.9 MB |
 | policy (`policy.npz`) sha256 | `882e8cecf5b915813588dc5bcf05bb153689d3e09c0c5708cf2754d4d7c048e3` |
 
 ### Inference inside the arm64 container
@@ -15,8 +15,8 @@ Python 3.8.10, NumPy 1.17.4, network [98, 512, 256, 128, 29].
 
 | | mean | 99th percentile | max | deadline |
 |---|---|---|---|---|
-| policy forward pass | 0.241 ms | 0.289 ms | 0.371 ms | 200 ms |
-| whole controller tick | 0.343 ms | 0.449 ms | 0.567 ms | 200 ms |
+| policy forward pass | 0.236 ms | 0.275 ms | 0.369 ms | 200 ms |
+| whole controller tick | 0.335 ms | 0.412 ms | 0.887 ms | 200 ms |
 
 ### Training runs and time to the hardware bar
 
@@ -28,14 +28,14 @@ Python 3.8.10, NumPy 1.17.4, network [98, 512, 256, 128, 29].
 
 ### Submitted checkpoint in mjlab (GPU), run-1 schedule
 
-`stress` is wider than training in every quantity except foot friction; `train` is the training randomization without its pushes. "As deployed" is the robot behind Arena's host: the controller's heading hold and ankle torque budget, then the host's own projection of every target to 90% of the joint's rating. "Host clip, no ankle budget" is the same without the controller's budget, to show what that budget costs. "Plain schedule" is the training environment's own actuator model (torque capped, no host clip), which is how the hardware bar was frozen.
+`stress` is wider than training in every quantity except foot friction; `train` is the training randomization without its pushes. "As deployed" is the robot behind Arena's host: the controller's heading hold and torque budget, then the host's own projection of every target to 90% of the joint's rating. "Host clip, no torque budget" is the same without the controller's budget, to show what that budget costs. "Plain schedule" is the training environment's own actuator model (torque capped, no host clip), which is how the hardware bar was frozen.
 
 | schedule | randomization | pushes | robots | falls | thrash stops | base-rotation stops | failure rate | walk error m/s | turn error rad/s | stand error m/s | seeds |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| as deployed | stress | none | 16384 | 14 | 3 | 5 | 0.134% | 0.154 | 0.187 | 0.096 | 9001–9008 |
+| as deployed | stress | none | 81920 | 43 | 7 | 36 | 0.105% | 0.155 | 0.188 | 0.097 | 9001–9040 |
 | as deployed | train | none | 8192 | 0 | 0 | 0 | 0.000% | 0.097 | 0.133 | 0.077 | 9001–9004 |
-| as deployed | stress | 0.5 m/s kicks | 2048 | 5 | 1 | 5 | 0.537% | 0.249 | 0.200 | 0.095 | 9001 |
-| host clip, no ankle budget | stress | none | 16384 | 10 | 3 | 5 | 0.110% | 0.153 | 0.188 | 0.095 | 9001–9008 |
+| as deployed | stress | 0.5 m/s kicks | 2048 | 10 | 1 | 1 | 0.586% | 0.249 | 0.200 | 0.095 | 9001 |
+| host clip, no torque budget | stress | none | 16384 | 10 | 3 | 5 | 0.110% | 0.153 | 0.188 | 0.095 | 9001–9008 |
 | plain schedule | stress | none | 16384 | 5 | 1 | 0 | 0.037% | 0.150 | 0.211 | 0.095 | 9001–9008 |
 | plain schedule | train | none | 8192 | 0 | 0 | 0 | 0.000% | 0.095 | 0.147 | 0.076 | 9001–9004 |
 | plain schedule | stress | 0.5 m/s kicks | 2048 | 4 | 1 | 1 | 0.293% | 0.246 | 0.220 | 0.094 | 9001 |
@@ -44,19 +44,19 @@ Where the surviving robots are at the end of the schedule, as deployed (5th to 9
 
 | randomization | ahead m | left m | heading rad |
 |---|---|---|---|
-| train | 2.75 to 4.11 | -0.55 to +0.83 | -0.21 to +0.19 |
-| stress | 1.63 to 4.63 | -1.66 to +1.49 | -0.38 to +0.56 |
+| train | 2.74 to 4.11 | -0.55 to +0.83 | -0.21 to +0.19 |
+| stress | 1.64 to 4.62 | -1.66 to +1.51 | -0.39 to +0.57 |
 
 Margins over the surviving robots of the first stress batch (worst robot, and typical):
 
 | quantity | worst | typical | limit |
 |---|---|---|---|
 | peak joint torque, fraction of profile rating | 0.90 (right_ankle_pitch) | 0.82 median | training caps torque at 0.90 of the rating, the host's clip |
-| distance to a joint limit | -0.032 rad (waist_roll) | 0.002 rad, 1st percentile | 0 |
-| peak joint speed, fraction of rating | 1.11 (left_wrist_roll) | 0.86, 99th percentile | 1.0 (a warning on Arena) |
-| thrash score, momentary | 1.89 | 0.75 median, 1.36 99th | 1.5 held for 0.5 s |
-| base angular speed | 4.04 rad/s | | 6.0 rad/s |
-| pelvis tilt | 0.38 rad | 0.22 rad, 99th | 1.0 rad |
+| distance to a joint limit | -0.045 rad (right_ankle_pitch) | 0.000 rad, 1st percentile | 0 |
+| peak joint speed, fraction of rating | 1.22 (right_knee) | 0.85, 99th percentile | 1.0 (a warning on Arena) |
+| thrash score, momentary | 2.09 | 0.75 median, 1.36 99th | 1.5 held for 0.5 s |
+| base angular speed | 4.09 rad/s | | 6.0 rad/s |
+| pelvis tilt | 0.40 rad | 0.22 rad, 99th | 1.0 rad |
 
 ### Arena's plant and checker, in-process replica
 
@@ -75,7 +75,7 @@ Handoff columns are the worst values in the 3 s after the host hands over, comma
 | seeds | 64 | 64 | 1.02 | 1.38 | 0.27 | 0.17 | 0.46 | 0.41 | 1 |
 | seeds 1000 up | 256 | 256 | 1.03 | 1.37 | 0.27 | 0.27 | 0.85 | 0.65 | 3 |
 | seeds hard | 32 | 32 | 1.16 | 1.89 | 0.33 | 0.17 | 0.41 | 0.45 | 8 |
-| seeds hard 1000 up | 128 | 128 | 1.10 | 2.16 | 0.37 | 0.27 | 0.86 | 0.79 | 26 |
+| seeds hard 1000 up | 128 | 128 | 1.10 | 2.16 | 0.37 | 0.27 | 0.86 | 0.79 | 25 |
 
 Torque, as fractions of each joint's rating (the tightest joint is ankle pitch throughout). "Requested" is the PD demand of each submitted command at the moment the host receives it: above 1.0 the simulator records a warning, and the kit's checker can be configured to stop. "In the plant" is the demand between commands, every 2 ms, after the host's own clip at 0.9.
 
@@ -92,7 +92,14 @@ Torque, as fractions of each joint's rating (the tightest joint is ankle pitch t
 | seeds | 0.84 | 0 | 0 | 1.03 | 0 ms | 6 ms | 0.046 rad |
 | seeds 1000 up | 0.92 | 0 | 0 | 1.05 | 0 ms | 6 ms | 0.033 rad |
 | seeds hard | 0.98 | 0 | 0 | 1.16 | 0 ms | 16 ms | 0.001 rad |
-| seeds hard 1000 up | 1.07 | 2 | 2 | 1.12 | 0 ms | 16 ms | -0.013 rad |
+| seeds hard 1000 up | 0.99 | 0 | 0 | 1.12 | 0 ms | 16 ms | -0.013 rad |
+
+Outside the matrix: the hardest pushes together with extra latency. Sessions fail here, and commands reach the host over a rating, because the joint state the controller budgeted against is one or two control steps old by the time the command arrives.
+
+| case | runs | pass | runs with a command over a rating | requested, worst command | tilt peak rad |
+|---|---|---|---|---|---|
+| seeds hard 1000 up latency plus 1 step | 128 | 127 | 29 | 1.31 | 1.39 |
+| seeds hard 1000 up latency plus 2 steps | 128 | 128 | 83 | 1.69 | 0.52 |
 
 Where the robot is at the end of each schedule segment, 128 sessions with sensor and plant offsets and nobody pushing (5th to 95th percentile, and the extremes):
 
@@ -122,15 +129,15 @@ End of the 60 s run: 4.27 m ahead of the start, +0.63 m to the side.
 
 ### The kit's own simulator, `bash sim.sh --seconds 60`: the submitted archive, on the machine that built it
 
-5 of 5 runs reported `simulation_checks_complete`. Image `sha256:5527f3a64ad95a7bcea62b6f9b6e5cb28e55268a03d23108676755dc03d8cc4b`, commit `98c230785dff`, policy `882e8cecf5b9`.
+5 of 5 runs reported `simulation_checks_complete`. Image `sha256:7d9d820a4cd495a4084a286ccfad079768351ef21b2e584c404a95c902ffd025`, commit `6480e4eeff53`, policy `882e8cecf5b9`.
 
 | run | builder-check | status | reason | simulated s | handoff s | commands | joints with warnings |
 |---|---|---|---|---|---|---|---|
-| sim/run-01 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3001 | 0 |
+| sim/run-01 | simulation_checks_complete | within_limits |  | 59.9 | 2.0 | 2994 | 0 |
 | sim/run-02 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3001 | 0 |
 | sim/run-03 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3001 | 0 |
-| sim/run-04 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3000 | 0 |
-| sim/run-05 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3001 | 0 |
+| sim/run-04 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3001 | 0 |
+| sim/run-05 | simulation_checks_complete | within_limits |  | 59.9 | 2.0 | 2996 | 0 |
 
 ### The kit's own simulator, `bash sim.sh --seconds 60 --counterfactuals`: the submitted archive, on the machine that built it
 
@@ -147,7 +154,7 @@ End of the 60 s run: 4.27 m ahead of the start, +0.63 m to the side.
 
 ### The kit's own simulator, `bash sim.sh --seconds 60`: a rebuild of the same commit, on the arm64 Linux CI runner
 
-5 of 5 runs reported `simulation_checks_complete`. Image `sha256:7d975f4ffd05ec4037fc426f2641d3e450d33cf04d5a1197035fbe721a350dfc`, commit `98c230785dff`, policy `882e8cecf5b9`.
+5 of 5 runs reported `simulation_checks_complete`. Image `sha256:1912d98c133d601b1760412d7e9efeb8e9ee19140d7615f3bc9717d9faea4c05`, commit `6480e4eeff53`, policy `882e8cecf5b9`.
 
 | run | builder-check | status | reason | simulated s | handoff s | commands | joints with warnings |
 |---|---|---|---|---|---|---|---|

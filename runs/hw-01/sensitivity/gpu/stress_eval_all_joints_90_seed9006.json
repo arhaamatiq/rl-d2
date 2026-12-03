@@ -1,0 +1,270 @@
+{
+ "checkpoint": "runs/hw-01/policy_checkpoint.pt",
+ "level": "stress",
+ "overrides": {},
+ "schedule": "run1",
+ "pushes": false,
+ "push_speed_mps": null,
+ "heading_hold": true,
+ "torque_projection": true,
+ "torque_fractions": {
+  "left_hip_pitch": 0.8999999761581421,
+  "left_hip_roll": 0.8999999761581421,
+  "left_hip_yaw": 0.8999999761581421,
+  "left_knee": 0.8999999761581421,
+  "left_ankle_pitch": 0.800000011920929,
+  "left_ankle_roll": 0.8999999761581421,
+  "right_hip_pitch": 0.8999999761581421,
+  "right_hip_roll": 0.8999999761581421,
+  "right_hip_yaw": 0.8999999761581421,
+  "right_knee": 0.8999999761581421,
+  "right_ankle_pitch": 0.800000011920929,
+  "right_ankle_roll": 0.8999999761581421,
+  "waist_yaw": 0.8999999761581421,
+  "waist_roll": 0.8999999761581421,
+  "waist_pitch": 0.8999999761581421,
+  "left_shoulder_pitch": 0.8999999761581421,
+  "left_shoulder_roll": 0.8999999761581421,
+  "left_shoulder_yaw": 0.8999999761581421,
+  "left_elbow": 0.8999999761581421,
+  "left_wrist_roll": 0.8999999761581421,
+  "left_wrist_pitch": 0.8999999761581421,
+  "left_wrist_yaw": 0.8999999761581421,
+  "right_shoulder_pitch": 0.8999999761581421,
+  "right_shoulder_roll": 0.8999999761581421,
+  "right_shoulder_yaw": 0.8999999761581421,
+  "right_elbow": 0.8999999761581421,
+  "right_wrist_roll": 0.8999999761581421,
+  "right_wrist_pitch": 0.8999999761581421,
+  "right_wrist_yaw": 0.8999999761581421
+ },
+ "host_clip": true,
+ "torque_limited_steps_per_robot": {
+  "p50": 196.0,
+  "p99": 445.850341796875
+ },
+ "end_pose": {
+  "ahead_m": {
+   "p05": 1.6604456901550293,
+   "p50": 3.1092369556427,
+   "p95": 4.61501932144165
+  },
+  "left_m": {
+   "p05": -1.6527774333953857,
+   "p50": -0.07720792293548584,
+   "p95": 1.6269159317016602,
+   "min": -5.521712303161621,
+   "max": 5.48543119430542
+  },
+  "heading_rad": {
+   "p05": -0.37905701994895935,
+   "p50": 0.0476914644241333,
+   "p95": 0.5845615863800049
+  }
+ },
+ "envs": 2048,
+ "seed": 9006,
+ "seconds": 42.0,
+ "failures": 4,
+ "falls": 1,
+ "thrash_stops": 0,
+ "base_spin_stops": 3,
+ "failure_rate": 0.001953125,
+ "failure_times_s": [
+  29.02,
+  32.86,
+  36.14,
+  40.02
+ ],
+ "segments": [
+  {
+   "t": [
+    0.0,
+    10.0
+   ],
+   "command": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "lin_err_mean": 0.08601798117160797,
+   "lin_err_p95": 0.11171433329582214,
+   "yaw_err_mean": 0.10933691263198853,
+   "yaw_err_p95": 0.15005841851234436
+  },
+  {
+   "t": [
+    10.0,
+    15.0
+   ],
+   "command": [
+    0.3,
+    0.0,
+    0.0
+   ],
+   "lin_err_mean": 0.13615448772907257,
+   "lin_err_p95": 0.1976257711648941,
+   "yaw_err_mean": 0.17979803681373596,
+   "yaw_err_p95": 0.2463146597146988
+  },
+  {
+   "t": [
+    15.0,
+    19.0
+   ],
+   "command": [
+    0.5,
+    0.0,
+    0.0
+   ],
+   "lin_err_mean": 0.1530647724866867,
+   "lin_err_p95": 0.23111765086650848,
+   "yaw_err_mean": 0.19636838138103485,
+   "yaw_err_p95": 0.2639892101287842
+  },
+  {
+   "t": [
+    19.0,
+    22.0
+   ],
+   "command": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "lin_err_mean": 0.09413325041532516,
+   "lin_err_p95": 0.14237502217292786,
+   "yaw_err_mean": 0.1207573413848877,
+   "yaw_err_p95": 0.198953777551651
+  },
+  {
+   "t": [
+    22.0,
+    28.0
+   ],
+   "command": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "lin_err_mean": 0.12055845558643341,
+   "lin_err_p95": 0.16403836011886597,
+   "yaw_err_mean": 0.1847268044948578,
+   "yaw_err_p95": 0.2520272731781006
+  },
+  {
+   "t": [
+    28.0,
+    31.0
+   ],
+   "command": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "lin_err_mean": 0.08952900767326355,
+   "lin_err_p95": 0.13320934772491455,
+   "yaw_err_mean": 0.1137060821056366,
+   "yaw_err_p95": 0.18049073219299316
+  },
+  {
+   "t": [
+    31.0,
+    37.0
+   ],
+   "command": [
+    0.0,
+    0.0,
+    -0.4
+   ],
+   "lin_err_mean": 0.12048063427209854,
+   "lin_err_p95": 0.16272194683551788,
+   "yaw_err_mean": 0.187806636095047,
+   "yaw_err_p95": 0.25727924704551697
+  },
+  {
+   "t": [
+    37.0,
+    42.0
+   ],
+   "command": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "lin_err_mean": 0.0875910297036171,
+   "lin_err_p95": 0.12145085632801056,
+   "yaw_err_mean": 0.1121690422296524,
+   "yaw_err_p95": 0.16231690347194672
+  }
+ ],
+ "margins": {
+  "torque_peak_fraction_of_limit": {
+   "worst": 0.8999828100204468,
+   "joint": "left_ankle_pitch",
+   "p50": 0.8154070377349854,
+   "p99": 0.8982343673706055
+  },
+  "joint_speed_peak_fraction_of_rating": {
+   "worst": 1.1169674396514893,
+   "joint": "right_knee",
+   "p99": 0.8546075224876404
+  },
+  "joint_limit_margin_rad": {
+   "worst": -0.2548138499259949,
+   "joint": "left_ankle_pitch",
+   "p01": 0.005790843162685633
+  },
+  "thrash_weighted_rms": {
+   "worst": 2.003657341003418,
+   "p50": 0.7490034699440002,
+   "p99": 1.3691753149032593,
+   "limit": 1.5
+  },
+  "tilt_rad": {
+   "worst": 0.4716127812862396,
+   "p99": 0.2283923178911209,
+   "fall_limit": 1.0
+  },
+  "base_angular_speed_rad_s": {
+   "worst": 4.353695392608643,
+   "limit": 6.0
+  },
+  "action_step_max": {
+   "worst": 3.9552130699157715,
+   "p99": 2.8284242153167725
+  },
+  "per_joint_torque_fraction_worst": {
+   "left_hip_pitch": 0.767,
+   "left_hip_roll": 0.761,
+   "left_hip_yaw": 0.73,
+   "left_knee": 0.79,
+   "left_ankle_pitch": 0.9,
+   "left_ankle_roll": 0.517,
+   "right_hip_pitch": 0.78,
+   "right_hip_roll": 0.753,
+   "right_hip_yaw": 0.699,
+   "right_knee": 0.899,
+   "right_ankle_pitch": 0.9,
+   "right_ankle_roll": 0.52,
+   "waist_yaw": 0.305,
+   "waist_roll": 0.891,
+   "waist_pitch": 0.717,
+   "left_shoulder_pitch": 0.752,
+   "left_shoulder_roll": 0.586,
+   "left_shoulder_yaw": 0.246,
+   "left_elbow": 0.265,
+   "left_wrist_roll": 0.856,
+   "left_wrist_pitch": 0.569,
+   "left_wrist_yaw": 0.829,
+   "right_shoulder_pitch": 0.677,
+   "right_shoulder_roll": 0.672,
+   "right_shoulder_yaw": 0.284,
+   "right_elbow": 0.26,
+   "right_wrist_roll": 0.848,
+   "right_wrist_pitch": 0.52,
+   "right_wrist_yaw": 0.602
+  }
+ },
+ "eval_s": 39.0450119972229
+}

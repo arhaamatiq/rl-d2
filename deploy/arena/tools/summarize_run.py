@@ -99,12 +99,12 @@ def main() -> None:
       if hold and budget and host:
         return "as deployed"
       if hold and host:
-        return "host clip, no ankle budget"
+        return "host clip, no torque budget"
       if hold:
         return "heading hold only"
       return "plain schedule"
 
-    rank = {"as deployed": 0, "host clip, no ankle budget": 1, "heading hold only": 2, "plain schedule": 3}
+    rank = {"as deployed": 0, "host clip, no torque budget": 1, "heading hold only": 2, "plain schedule": 3}
     groups: dict = {}
     for _, d in stress:
       groups.setdefault((mode(d), d["level"], bool(d["pushes"])), []).append(d)
@@ -113,8 +113,8 @@ def main() -> None:
     lines += ["### Submitted checkpoint in mjlab (GPU), run-1 schedule", "",
               "`stress` is wider than training in every quantity except foot friction; `train` is the "
               "training randomization without its pushes. \"As deployed\" is the robot behind Arena's host: the "
-              "controller's heading hold and ankle torque budget, then the host's own projection of every target "
-              "to 90% of the joint's rating. \"Host clip, no ankle budget\" is the same without the controller's "
+              "controller's heading hold and torque budget, then the host's own projection of every target "
+              "to 90% of the joint's rating. \"Host clip, no torque budget\" is the same without the controller's "
               "budget, to show what that budget costs. \"Plain schedule\" is the training environment's own "
               "actuator model (torque capped, no host clip), which is how the hardware bar was frozen.", "",
               "| schedule | randomization | pushes | robots | falls | thrash stops | base-rotation stops | failure rate | "
@@ -223,6 +223,25 @@ def main() -> None:
       lines.append(f"| {name.replace('harness_', '').replace('_', ' ')} | {fmt(request, 2)} | {over_runs} | {over_cmds} | "
                    f"{fmt(demand, 2)} | {med} ms | {worst} ms | {fmt(jl)} rad |")
     lines.append("")
+    sensitivity = {q_.stem: load(q_) for q_ in sorted((run / "sensitivity").glob("harness_*.json"))}
+    if sensitivity:
+      out["sensitivity"] = {}
+      lines += ["Outside the matrix: the hardest pushes together with extra latency. Sessions fail here, and "
+                "commands reach the host over a rating, because the joint state the controller budgeted against "
+                "is one or two control steps old by the time the command arrives.", "",
+                "| case | runs | pass | runs with a command over a rating | requested, worst command | tilt peak rad |",
+                "|---|---|---|---|---|---|"]
+      for name, res in sensitivity.items():
+        ok = [r for r in res if r["margins"]]
+        row = {"runs": len(res), "passed": sum(r["passed"] for r in res),
+               "runs_with_a_command_over_rating": sum(1 for r in ok if r["margins"]["request_commands_over_rating"] > 0),
+               "request_torque_peak_fraction": max(r["margins"]["request_torque_peak_fraction_of_rating"] for r in ok),
+               "tilt": max(r["margins"]["tilt_peak_rad"] for r in ok)}
+        out["sensitivity"][name] = row
+        lines.append(f"| {name.replace('harness_', '').replace('_', ' ')} | {row['runs']} | {row['passed']} | "
+                     f"{row['runs_with_a_command_over_rating']} | {fmt(row['request_torque_peak_fraction'], 2)} | "
+                     f"{fmt(row['tilt'], 2)} |")
+      lines.append("")
     quiet = harness.get("harness_no_pushes")
     if quiet and all(r.get("tracking") for r in quiet):
       labels = ["stand 10 s", "walk 0.3 m/s, 5 s", "walk 0.5 m/s, 4 s", "stand 3 s", "turn left 0.4 rad/s, 6 s",
@@ -265,6 +284,7 @@ def main() -> None:
   # The run directory itself holds the runs of the submitted archive on the build machine;
   # ci/ holds the outputs of the arm64 Linux CI job (a rebuild of the same commit).
   venues = [("", run, "the submitted archive, on the machine that built it"),
+            ("hosted/", run / "hosted", "the hosted archive, downloaded by the arm64 Linux CI runner"),
             ("ci/", run / "ci", "a rebuild of the same commit, on the arm64 Linux CI runner")]
   for prefix, base, label in venues:
     official = []

@@ -42,12 +42,15 @@ each item could hurt hardware run 1.
   ankle roll reaches its joint limit.
 * **A checker that stops on torque requests.** If HIM's hardware host enforces
   the torque rating on submitted commands (the kit's default; its simulator
-  only warns), a command asking for more than a rating is a stop. The ankle
-  budget keeps every command under the ratings in 606 of 608 perturbed sessions
-  at the simulator's latency (the other two: one knee command each at 1.07 ×,
-  during the hardest pushes). With one or two extra control steps of latency a
-  disturbed robot can still send an ankle command that arrives over the rating
-  (1 of 64 and 5 of 64 sessions). Question 7 in the write-up.
+  only warns), a command asking for more than a rating is a stop. The
+  controller holds every joint's request to its rating and ankle pitch to 80%
+  of it (DECISIONS H21, H22), and at the simulator's latency no command
+  exceeded a rating in any of 608 perturbed sessions. The budget works from the
+  joint state the controller last saw, so latency erodes it: with one or two
+  extra control steps a disturbed robot can still send a command that arrives
+  over the rating (without pushes, an ankle command in 1 of 64 and 5 of 64
+  sessions; with the hardest pushes, some joint in about a quarter and over
+  half of 128). Questions 7 and 3 in the write-up.
 * **Arms.** The policy holds them near its default pose (shoulder pitch 0.2,
   shoulder roll ±0.2, elbow 0.6 rad). Wherever they start, the controller moves
   them there over 4 s after handoff. Anything in that path, or a payload in the
@@ -60,8 +63,8 @@ each item could hurt hardware run 1.
   area around the start mark clear by a metre in every direction, and start the
   arms in the kit's pose if possible.
 * **Pushes.** With a 0.5 m/s horizontal velocity kick during walking or turning,
-  under the harder randomization, 11 of 2,048 simulated robots (0.5%) fall or
-  trip a motion stop. Without pushes it is 22 of 16,384 at that level and none
+  under the harder randomization, 12 of 2,048 simulated robots (0.6%) fall or
+  trip a motion stop. Without pushes it is 86 of 81,920 at that level and none
   of 8,192 at the training level. Nobody should push the robot in run 1.
 * **Heat and battery.** Not modelled. The schedule is under a minute.
 
@@ -87,8 +90,8 @@ each item could hurt hardware run 1.
   machine, against 6.9), but this is not the five-seed protocol of the v1
   record.
 * **The mjlab stress judge is not at zero.** At the level wider than training,
-  as deployed and with Arena's host clip modelled: 14 falls and 8 motion stops
-  in 16,384 robots (0.13%); none in 8,192 at the training level. About 0.1
+  as deployed and with Arena's host clip modelled: 43 falls and 43 motion stops
+  in 81,920 robots (0.10%); none in 8,192 at the training level. About 0.1
   points of that is the host's torque clip, which training did not model
   (DECISIONS H21); the rest sits at high foot friction (H18).
 * **Arena's automatic model screening was not used.** Its `g1-walker-99-v1`

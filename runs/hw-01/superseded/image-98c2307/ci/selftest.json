@@ -1,0 +1,1 @@
+{"deadline_ms": 200.0, "inference_ms": {"max": 0.2036, "mean": 0.1528, "p99": 0.1792}, "layer_sizes": [98, 512, 256, 128, 29], "numpy": "1.17.4", "policy_sha256": "882e8cecf5b915813588dc5bcf05bb153689d3e09c0c5708cf2754d4d7c048e3", "python": "3.8.10", "selftest": "ok", "tick_ms": {"max": 0.3369, "mean": 0.2764, "p99": 0.3179}}

@@ -91,7 +91,7 @@ about the robot.
 |---|---|---|---|
 | `hw_v1` seed 0 | first hardware-matched recipe | Walks in Arena's plant. Rare stops under stress traced to foot friction near 2.0, the kit's own value (H15). | commit `dc76c3c`, `runs/hw-01/training/hw_v1_s0/` |
 | `hw_v2` seed 0 | foot friction 0.25–2.6 in training | Friction corner fixed, but 4 of 48 perturbed takeovers from the host failed: the policy's default pose was far from the host's handoff stance (H16). | commit `31238b0`, `runs/hw-01/training/hw_v2_s0/` |
-| `hw_v3` seed 0 | default pose = the host's stance; then, in the controller only: it owns the arms for 4 s after handoff (H17) and holds heading (H19) | **Submitted.** Final checkpoint of a 30-minute run (H18). | `runs/hw-01/` |
+| `hw_v3` seed 0 | default pose = the host's stance; then, in the controller only: it owns the arms for 4 s after handoff (H17), holds heading (H19) and keeps every joint's torque request inside the joint's rating (H21, H22) | **Submitted.** Final checkpoint of a 30-minute run (H18). | `runs/hw-01/` |
 
 ## Status
 

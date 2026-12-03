@@ -1,0 +1,30 @@
+{
+  "status": "review_required",
+  "hardware_authorization": false,
+  "reports": [
+    {
+      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/standing/report.json",
+      "problem": null
+    },
+    {
+      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/seated/report.json",
+      "problem": "Review the recorded violation or runtime error."
+    },
+    {
+      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/supine/report.json",
+      "problem": "Review the recorded violation or runtime error."
+    },
+    {
+      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/prone/report.json",
+      "problem": "Review the recorded violation or runtime error."
+    },
+    {
+      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/left_side/report.json",
+      "problem": "Review the recorded violation or runtime error."
+    },
+    {
+      "report": "/Volumes/Files/Projects/RL/babysteps/runs/hw-01/sim-cf/run-01/counterfactuals/poses/right_side/report.json",
+      "problem": "Review the recorded violation or runtime error."
+    }
+  ]
+}

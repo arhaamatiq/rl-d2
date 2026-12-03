@@ -5,9 +5,9 @@
   "/bin/bash",
   "/submission/entrypoint.sh"
  ],
- "image_id": "sha256:7d975f4ffd05ec4037fc426f2641d3e450d33cf04d5a1197035fbe721a350dfc",
- "submission_tar_sha256": "8c81ff4e7f974562046c0fc8406a177566e57a2072d68062e727ea4a8815a06e",
- "submission_tar_bytes": 696465920,
- "repository_commit": "98c230785dff7cb74c14a5f84f4f0e774ce2ccb3",
+ "image_id": "sha256:1912d98c133d601b1760412d7e9efeb8e9ee19140d7615f3bc9717d9faea4c05",
+ "submission_tar_sha256": "3956e42c6e2cab234db2772a4b985e0af9d765150e683a7fee77d0f5a46a1cae",
+ "submission_tar_bytes": 696467456,
+ "repository_commit": "6480e4eeff537e226c264e9659db484f0c8b21d1",
  "policy_sha256": "882e8cecf5b915813588dc5bcf05bb153689d3e09c0c5708cf2754d4d7c048e3"
 }

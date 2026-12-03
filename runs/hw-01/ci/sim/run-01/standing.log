@@ -31,138 +31,139 @@ Loaded image: rld2-g1:ci
 #8 sha256:60317b4f200692723f489f8c8e4c5f54a55adcb81b934ed01aeca765efba7243 1.30kB / 1.30kB done
 #8 sha256:939cb8ca79bbd369b34945b6e90a34c4798aab9b6d8faf680e1a7f626b0b5ca6 0B / 20.63MB 0.1s
 #8 sha256:f4e5231d0b6cf8a0121829d12a2e2cc1080582a849eb45eff126e761bce2d9dd 0B / 98B 0.1s
-#8 sha256:939cb8ca79bbd369b34945b6e90a34c4798aab9b6d8faf680e1a7f626b0b5ca6 8.39MB / 20.63MB 0.3s
+#8 sha256:939cb8ca79bbd369b34945b6e90a34c4798aab9b6d8faf680e1a7f626b0b5ca6 1.05MB / 20.63MB 0.3s
+#8 sha256:939cb8ca79bbd369b34945b6e90a34c4798aab9b6d8faf680e1a7f626b0b5ca6 10.49MB / 20.63MB 0.5s
 #8 sha256:f4e5231d0b6cf8a0121829d12a2e2cc1080582a849eb45eff126e761bce2d9dd 98B / 98B 0.3s done
-#8 sha256:939cb8ca79bbd369b34945b6e90a34c4798aab9b6d8faf680e1a7f626b0b5ca6 20.63MB / 20.63MB 0.5s
-#8 sha256:939cb8ca79bbd369b34945b6e90a34c4798aab9b6d8faf680e1a7f626b0b5ca6 20.63MB / 20.63MB 0.5s done
+#8 sha256:939cb8ca79bbd369b34945b6e90a34c4798aab9b6d8faf680e1a7f626b0b5ca6 20.63MB / 20.63MB 0.7s
+#8 sha256:939cb8ca79bbd369b34945b6e90a34c4798aab9b6d8faf680e1a7f626b0b5ca6 20.63MB / 20.63MB 0.8s done
 #8 extracting sha256:939cb8ca79bbd369b34945b6e90a34c4798aab9b6d8faf680e1a7f626b0b5ca6 0.1s
 #8 extracting sha256:939cb8ca79bbd369b34945b6e90a34c4798aab9b6d8faf680e1a7f626b0b5ca6 0.1s done
 #8 extracting sha256:f4e5231d0b6cf8a0121829d12a2e2cc1080582a849eb45eff126e761bce2d9dd done
-#8 DONE 0.8s
+#8 DONE 1.1s
 
 #9 [stage-0 2/9] COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /usr/local/bin/uv
-#9 DONE 0.1s
+#9 DONE 0.2s
 
 #10 [stage-0 3/9] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential cmake python3-pip python3-colcon-common-extensions     ros-foxy-rosidl-default-generators ros-foxy-rmw-fastrtps-cpp     && rm -rf /var/lib/apt/lists/*
-#10 0.233 Get:1 http://ports.ubuntu.com/ubuntu-ports focal InRelease [265 kB]
-#10 0.264 Get:2 http://snapshots.ros.org/foxy/final/ubuntu focal InRelease [13.8 kB]
-#10 0.317 Get:3 http://snapshots.ros.org/foxy/final/ubuntu focal/main arm64 Packages [644 kB]
-#10 0.587 Get:4 http://ports.ubuntu.com/ubuntu-ports focal-updates InRelease [128 kB]
-#10 0.673 Get:5 http://ports.ubuntu.com/ubuntu-ports focal-backports InRelease [128 kB]
-#10 0.758 Get:6 http://ports.ubuntu.com/ubuntu-ports focal-security InRelease [128 kB]
-#10 0.845 Get:7 http://ports.ubuntu.com/ubuntu-ports focal/restricted arm64 Packages [1317 B]
-#10 0.845 Get:8 http://ports.ubuntu.com/ubuntu-ports focal/universe arm64 Packages [11.1 MB]
-#10 1.207 Get:9 http://ports.ubuntu.com/ubuntu-ports focal/multiverse arm64 Packages [139 kB]
-#10 1.210 Get:10 http://ports.ubuntu.com/ubuntu-ports focal/main arm64 Packages [1234 kB]
-#10 1.217 Get:11 http://ports.ubuntu.com/ubuntu-ports focal-updates/restricted arm64 Packages [80.6 kB]
-#10 1.218 Get:12 http://ports.ubuntu.com/ubuntu-ports focal-updates/universe arm64 Packages [1494 kB]
-#10 1.228 Get:13 http://ports.ubuntu.com/ubuntu-ports focal-updates/main arm64 Packages [3774 kB]
-#10 1.249 Get:14 http://ports.ubuntu.com/ubuntu-ports focal-updates/multiverse arm64 Packages [14.7 kB]
-#10 1.249 Get:15 http://ports.ubuntu.com/ubuntu-ports focal-backports/main arm64 Packages [54.3 kB]
-#10 1.250 Get:16 http://ports.ubuntu.com/ubuntu-ports focal-backports/universe arm64 Packages [27.6 kB]
-#10 1.271 Get:17 http://ports.ubuntu.com/ubuntu-ports focal-security/restricted arm64 Packages [74.9 kB]
-#10 1.272 Get:18 http://ports.ubuntu.com/ubuntu-ports focal-security/multiverse arm64 Packages [8028 B]
-#10 1.334 Get:19 http://ports.ubuntu.com/ubuntu-ports focal-security/main arm64 Packages [3383 kB]
-#10 1.348 Get:20 http://ports.ubuntu.com/ubuntu-ports focal-security/universe arm64 Packages [1207 kB]
-#10 1.890 Fetched 23.9 MB in 2s (13.4 MB/s)
-#10 1.890 Reading package lists...
-#10 2.615 Reading package lists...
-#10 3.294 Building dependency tree...
-#10 3.462 Reading state information...
-#10 3.623 build-essential is already the newest version (12.8ubuntu1.1).
-#10 3.623 cmake is already the newest version (3.16.3-1ubuntu1.20.04.1).
-#10 3.623 cmake set to manually installed.
-#10 3.623 python3-colcon-common-extensions is already the newest version (0.3.0-1).
-#10 3.623 ros-foxy-rmw-fastrtps-cpp is already the newest version (1.3.2-1focal.20230527.064419).
-#10 3.623 ros-foxy-rmw-fastrtps-cpp set to manually installed.
-#10 3.623 ros-foxy-rosidl-default-generators is already the newest version (1.0.1-1focal.20230527.052209).
-#10 3.623 ros-foxy-rosidl-default-generators set to manually installed.
-#10 3.623 The following additional packages will be installed:
-#10 3.623   python-pip-whl python3-wheel
-#10 3.646 The following NEW packages will be installed:
-#10 3.647   python-pip-whl python3-pip python3-wheel
-#10 3.973 0 upgraded, 3 newly installed, 0 to remove and 16 not upgraded.
-#10 3.973 Need to get 2063 kB of archives.
-#10 3.973 After this operation, 3470 kB of additional disk space will be used.
-#10 3.973 Get:1 http://ports.ubuntu.com/ubuntu-ports focal-updates/universe arm64 python-pip-whl all 20.0.2-5ubuntu1.11 [1808 kB]
-#10 5.286 Get:2 http://ports.ubuntu.com/ubuntu-ports focal-updates/universe arm64 python3-wheel all 0.34.2-1ubuntu0.1 [23.9 kB]
-#10 5.287 Get:3 http://ports.ubuntu.com/ubuntu-ports focal-updates/universe arm64 python3-pip all 20.0.2-5ubuntu1.11 [231 kB]
-#10 5.417 debconf: delaying package configuration, since apt-utils is not installed
-#10 5.448 Fetched 2063 kB in 2s (1251 kB/s)
-#10 5.462 Selecting previously unselected package python-pip-whl.
-#10 5.462 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 34716 files and directories currently installed.)
-#10 5.478 Preparing to unpack .../python-pip-whl_20.0.2-5ubuntu1.11_all.deb ...
-#10 5.479 Unpacking python-pip-whl (20.0.2-5ubuntu1.11) ...
-#10 5.555 Selecting previously unselected package python3-wheel.
-#10 5.558 Preparing to unpack .../python3-wheel_0.34.2-1ubuntu0.1_all.deb ...
-#10 5.559 Unpacking python3-wheel (0.34.2-1ubuntu0.1) ...
-#10 5.576 Selecting previously unselected package python3-pip.
-#10 5.579 Preparing to unpack .../python3-pip_20.0.2-5ubuntu1.11_all.deb ...
-#10 5.579 Unpacking python3-pip (20.0.2-5ubuntu1.11) ...
-#10 5.614 Setting up python3-wheel (0.34.2-1ubuntu0.1) ...
-#10 5.719 Setting up python-pip-whl (20.0.2-5ubuntu1.11) ...
-#10 5.721 Setting up python3-pip (20.0.2-5ubuntu1.11) ...
-#10 DONE 6.0s
+#10 0.216 Get:1 http://snapshots.ros.org/foxy/final/ubuntu focal InRelease [13.8 kB]
+#10 0.267 Get:2 http://snapshots.ros.org/foxy/final/ubuntu focal/main arm64 Packages [644 kB]
+#10 0.359 Get:3 http://ports.ubuntu.com/ubuntu-ports focal InRelease [265 kB]
+#10 0.713 Get:4 http://ports.ubuntu.com/ubuntu-ports focal-updates InRelease [128 kB]
+#10 0.799 Get:5 http://ports.ubuntu.com/ubuntu-ports focal-backports InRelease [128 kB]
+#10 0.885 Get:6 http://ports.ubuntu.com/ubuntu-ports focal-security InRelease [128 kB]
+#10 0.972 Get:7 http://ports.ubuntu.com/ubuntu-ports focal/main arm64 Packages [1234 kB]
+#10 1.133 Get:8 http://ports.ubuntu.com/ubuntu-ports focal/restricted arm64 Packages [1317 B]
+#10 1.133 Get:9 http://ports.ubuntu.com/ubuntu-ports focal/universe arm64 Packages [11.1 MB]
+#10 1.344 Get:10 http://ports.ubuntu.com/ubuntu-ports focal/multiverse arm64 Packages [139 kB]
+#10 1.345 Get:11 http://ports.ubuntu.com/ubuntu-ports focal-updates/universe arm64 Packages [1494 kB]
+#10 1.354 Get:12 http://ports.ubuntu.com/ubuntu-ports focal-updates/restricted arm64 Packages [80.6 kB]
+#10 1.355 Get:13 http://ports.ubuntu.com/ubuntu-ports focal-updates/multiverse arm64 Packages [14.7 kB]
+#10 1.355 Get:14 http://ports.ubuntu.com/ubuntu-ports focal-updates/main arm64 Packages [3774 kB]
+#10 1.376 Get:15 http://ports.ubuntu.com/ubuntu-ports focal-backports/universe arm64 Packages [27.6 kB]
+#10 1.378 Get:16 http://ports.ubuntu.com/ubuntu-ports focal-backports/main arm64 Packages [54.3 kB]
+#10 1.378 Get:17 http://ports.ubuntu.com/ubuntu-ports focal-security/main arm64 Packages [3383 kB]
+#10 1.392 Get:18 http://ports.ubuntu.com/ubuntu-ports focal-security/multiverse arm64 Packages [8028 B]
+#10 1.408 Get:19 http://ports.ubuntu.com/ubuntu-ports focal-security/universe arm64 Packages [1207 kB]
+#10 1.471 Get:20 http://ports.ubuntu.com/ubuntu-ports focal-security/restricted arm64 Packages [74.9 kB]
+#10 1.996 Fetched 23.9 MB in 2s (12.6 MB/s)
+#10 1.996 Reading package lists...
+#10 2.652 Reading package lists...
+#10 3.283 Building dependency tree...
+#10 3.410 Reading state information...
+#10 3.552 build-essential is already the newest version (12.8ubuntu1.1).
+#10 3.552 cmake is already the newest version (3.16.3-1ubuntu1.20.04.1).
+#10 3.552 cmake set to manually installed.
+#10 3.552 python3-colcon-common-extensions is already the newest version (0.3.0-1).
+#10 3.552 ros-foxy-rmw-fastrtps-cpp is already the newest version (1.3.2-1focal.20230527.064419).
+#10 3.552 ros-foxy-rmw-fastrtps-cpp set to manually installed.
+#10 3.552 ros-foxy-rosidl-default-generators is already the newest version (1.0.1-1focal.20230527.052209).
+#10 3.552 ros-foxy-rosidl-default-generators set to manually installed.
+#10 3.552 The following additional packages will be installed:
+#10 3.552   python-pip-whl python3-wheel
+#10 3.574 The following NEW packages will be installed:
+#10 3.574   python-pip-whl python3-pip python3-wheel
+#10 4.039 0 upgraded, 3 newly installed, 0 to remove and 16 not upgraded.
+#10 4.039 Need to get 2063 kB of archives.
+#10 4.039 After this operation, 3470 kB of additional disk space will be used.
+#10 4.039 Get:1 http://ports.ubuntu.com/ubuntu-ports focal-updates/universe arm64 python-pip-whl all 20.0.2-5ubuntu1.11 [1808 kB]
+#10 5.457 Get:2 http://ports.ubuntu.com/ubuntu-ports focal-updates/universe arm64 python3-wheel all 0.34.2-1ubuntu0.1 [23.9 kB]
+#10 5.458 Get:3 http://ports.ubuntu.com/ubuntu-ports focal-updates/universe arm64 python3-pip all 20.0.2-5ubuntu1.11 [231 kB]
+#10 5.586 debconf: delaying package configuration, since apt-utils is not installed
+#10 5.617 Fetched 2063 kB in 2s (1090 kB/s)
+#10 5.630 Selecting previously unselected package python-pip-whl.
+#10 5.630 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 34716 files and directories currently installed.)
+#10 5.646 Preparing to unpack .../python-pip-whl_20.0.2-5ubuntu1.11_all.deb ...
+#10 5.647 Unpacking python-pip-whl (20.0.2-5ubuntu1.11) ...
+#10 5.723 Selecting previously unselected package python3-wheel.
+#10 5.725 Preparing to unpack .../python3-wheel_0.34.2-1ubuntu0.1_all.deb ...
+#10 5.726 Unpacking python3-wheel (0.34.2-1ubuntu0.1) ...
+#10 5.741 Selecting previously unselected package python3-pip.
+#10 5.743 Preparing to unpack .../python3-pip_20.0.2-5ubuntu1.11_all.deb ...
+#10 5.744 Unpacking python3-pip (20.0.2-5ubuntu1.11) ...
+#10 5.778 Setting up python3-wheel (0.34.2-1ubuntu0.1) ...
+#10 5.881 Setting up python-pip-whl (20.0.2-5ubuntu1.11) ...
+#10 5.883 Setting up python3-pip (20.0.2-5ubuntu1.11) ...
+#10 DONE 6.1s
 
 #11 [stage-0 4/9] COPY ros2 /tmp/ros2
 #11 DONE 0.0s
 
 #12 [stage-0 5/9] RUN source /opt/ros/foxy/setup.bash     && colcon build --packages-select him_safety_interfaces        --base-paths /tmp/ros2        --build-base /opt/him_safety/build        --install-base /opt/him_safety/install     && rm -rf /tmp/ros2
-#12 0.514 Starting >>> him_safety_interfaces
-#12 7.270 --- stderr: him_safety_interfaces
-#12 7.270 CMake Warning:
-#12 7.270   Manually-specified variables were not used by the project:
-#12 7.270 
-#12 7.270     CATKIN_INSTALL_INTO_PREFIX_ROOT
-#12 7.270 
-#12 7.270 
-#12 7.270 ---
-#12 7.270 Finished <<< him_safety_interfaces [6.76s]
-#12 7.285 
-#12 7.285 Summary: 1 package finished [6.86s]
-#12 7.285   1 package had stderr output: him_safety_interfaces
-#12 DONE 7.4s
+#12 0.480 Starting >>> him_safety_interfaces
+#12 7.049 --- stderr: him_safety_interfaces
+#12 7.049 CMake Warning:
+#12 7.049   Manually-specified variables were not used by the project:
+#12 7.049 
+#12 7.049     CATKIN_INSTALL_INTO_PREFIX_ROOT
+#12 7.049 
+#12 7.049 
+#12 7.049 ---
+#12 7.049 Finished <<< him_safety_interfaces [6.57s]
+#12 7.064 
+#12 7.064 Summary: 1 package finished [6.67s]
+#12 7.064   1 package had stderr output: him_safety_interfaces
+#12 DONE 7.2s
 
 #13 [stage-0 6/9] RUN uv python install 3.12     && uv venv /opt/plant --python 3.12     && uv pip install --python /opt/plant/bin/python --no-cache        "numpy>=1.26,<3" "mujoco>=3.3.2,<3.4" "onnxruntime>=1.22,<2"        "onnx>=1.17,<2" "pyyaml>=6,<7"
-#13 0.472 Downloading cpython-3.12.11-linux-aarch64-gnu (download) (27.2MiB)
-#13 1.272  Downloading cpython-3.12.11-linux-aarch64-gnu (download)
-#13 1.276 Installed Python 3.12.11 in 1.18s
-#13 1.276  + cpython-3.12.11-linux-aarch64-gnu (python3.12)
-#13 1.276 warning: `/root/.local/bin` is not on your PATH. To use installed Python executables, run `export PATH="/root/.local/bin:$PATH"` or `uv python update-shell`.
-#13 1.412 Using CPython 3.12.11
-#13 1.412 Creating virtual environment at: /opt/plant
-#13 1.413 Activate with: source opt/plant/bin/activate
-#13 1.551 Using Python 3.12.11 environment at: /opt/plant
-#13 1.639 Resolved 16 packages in 87ms
-#13 1.646 Downloading pyopengl (3.0MiB)
-#13 1.648 Downloading numpy (14.6MiB)
-#13 1.648 Downloading onnx (8.2MiB)
-#13 1.649 Downloading onnxruntime (22.1MiB)
-#13 1.649 Downloading mujoco (6.1MiB)
-#13 2.017  Downloading mujoco
-#13 2.295  Downloading numpy
-#13 2.347  Downloading onnxruntime
-#13 2.370  Downloading onnx
-#13 2.566  Downloading pyopengl
-#13 2.567 Prepared 16 packages in 927ms
-#13 2.622 Installed 16 packages in 55ms
-#13 2.622  + absl-py==2.5.1
-#13 2.622  + etils==1.15.0
-#13 2.622  + flatbuffers==25.12.19
-#13 2.622  + fsspec==2026.9.0
-#13 2.622  + glfw==2.11.0
-#13 2.623  + ml-dtypes==0.7.0
-#13 2.623  + mujoco==3.3.7
-#13 2.623  + numpy==2.5.5
-#13 2.623  + onnx==1.23.2
-#13 2.623  + onnxruntime==1.32.0
-#13 2.623  + packaging==26.4
-#13 2.623  + protobuf==7.36.2
-#13 2.623  + pyopengl==3.1.10
-#13 2.623  + pyyaml==6.0.4
-#13 2.623  + typing-extensions==4.16.0
-#13 2.623  + zipp==4.1.2
-#13 DONE 3.7s
+#13 0.489 Downloading cpython-3.12.11-linux-aarch64-gnu (download) (27.2MiB)
+#13 1.400  Downloading cpython-3.12.11-linux-aarch64-gnu (download)
+#13 1.408 Installed Python 3.12.11 in 1.32s
+#13 1.408  + cpython-3.12.11-linux-aarch64-gnu (python3.12)
+#13 1.408 warning: `/root/.local/bin` is not on your PATH. To use installed Python executables, run `export PATH="/root/.local/bin:$PATH"` or `uv python update-shell`.
+#13 1.540 Using CPython 3.12.11
+#13 1.540 Creating virtual environment at: /opt/plant
+#13 1.540 Activate with: source opt/plant/bin/activate
+#13 1.671 Using Python 3.12.11 environment at: /opt/plant
+#13 1.769 Resolved 16 packages in 97ms
+#13 1.777 Downloading numpy (14.6MiB)
+#13 1.777 Downloading pyopengl (3.0MiB)
+#13 1.780 Downloading onnx (8.2MiB)
+#13 1.780 Downloading mujoco (6.1MiB)
+#13 1.780 Downloading onnxruntime (22.1MiB)
+#13 2.167  Downloading mujoco
+#13 2.478  Downloading numpy
+#13 2.521  Downloading onnxruntime
+#13 2.551  Downloading onnx
+#13 2.742  Downloading pyopengl
+#13 2.742 Prepared 16 packages in 972ms
+#13 2.798 Installed 16 packages in 55ms
+#13 2.798  + absl-py==2.5.1
+#13 2.798  + etils==1.15.0
+#13 2.798  + flatbuffers==25.12.19
+#13 2.798  + fsspec==2026.9.0
+#13 2.798  + glfw==2.11.0
+#13 2.798  + ml-dtypes==0.7.0
+#13 2.798  + mujoco==3.3.7
+#13 2.798  + numpy==2.5.5
+#13 2.798  + onnx==1.23.2
+#13 2.798  + onnxruntime==1.32.0
+#13 2.798  + packaging==26.4
+#13 2.798  + protobuf==7.36.2
+#13 2.798  + pyopengl==3.1.10
+#13 2.798  + pyyaml==6.0.4
+#13 2.798  + typing-extensions==4.16.0
+#13 2.798  + zipp==4.1.2
+#13 DONE 3.9s
 
 #14 [stage-0 7/9] COPY containers/sim/desktop_entry.sh /usr/local/bin/desktop_entry.sh
 #14 DONE 0.0s
@@ -176,7 +177,7 @@ Loaded image: rld2-g1:ci
 #17 exporting to image
 #17 exporting layers
 #17 exporting layers 3.2s done
-#17 writing image sha256:1115f6703644ef6df55b00f38bc3c3c25028325eb64ac98dd07796253fa650d8 done
+#17 writing image sha256:aecee2846ebce8d8c1c3008219cba9687ab33926cb702a2a619e563e3ed6063b done
 #17 naming to docker.io/library/g1-desktop-sim:local done
 #17 DONE 3.2s
 
@@ -198,7 +199,7 @@ Starting standing (Compose, loopback-only net, no eth0).
  Container g1-desktop-sim-submission-1  Created
  Container g1-desktop-sim-submission-1  Starting
  Container g1-desktop-sim-submission-1  Started
-container "d3f42de93429f966a706411570234c8e3671c74efcf2af5d0b89d8a9ad0073ca" exited with status code 0
+container "6607820cf733a9680dc2e4353b7277c9ae32f76971218355f2602e1e19ceafcc" exited with status code 0
 Report: /home/runner/work/rl-d2/rl-d2/out/ci/sim/run-01/standing/report.json
 {
   "startup_balance_required": true,
@@ -216,44 +217,44 @@ Report: /home/runner/work/rl-d2/rl-d2/out/ci/sim/run-01/standing/report.json
   "warnings": {},
   "response_error_rad": {
     "last": [
-      0.004444720402534408,
-      0.0169325977329757,
-      -0.010604820563556168,
-      0.061734924330063445,
-      -0.09448952971073188,
-      -0.02498869899922946,
-      0.002655851725981262,
-      -0.016338165293619797,
-      0.010109681764894275,
-      0.061095101846904476,
-      -0.0961163989474646,
-      0.0252909657996156,
-      -3.028372692662944e-06,
-      -0.001040705636941265,
-      0.011612799083428781,
-      0.016003166288484055,
-      -0.020917447229094194,
-      -0.0058151547047769914,
-      0.02130832317135678,
-      7.290208478194678e-05,
-      0.004852615176290799,
-      -0.0005534394409856648,
-      0.015917652400306626,
-      0.021174184376602456,
-      0.005909286990643736,
-      0.02129278612443075,
-      -6.430481211721836e-05,
-      0.004851164230120578,
-      0.0005586185614157068
+      0.004444712336353018,
+      0.016932592199095306,
+      -0.010604821084201903,
+      0.06173489349336758,
+      -0.09448958957992099,
+      -0.0249887299558994,
+      0.0026558548140415694,
+      -0.01633816717840443,
+      0.010109674912207219,
+      0.06109509528184942,
+      -0.09611634337736708,
+      0.025290963778845085,
+      -3.0252958422669497e-06,
+      -0.001040706010259154,
+      0.011612808453323074,
+      0.016003165859996837,
+      -0.020917430356078848,
+      -0.005815161691044101,
+      0.02130832596895127,
+      7.290160946713323e-05,
+      0.004852616391607177,
+      -0.0005534355178067763,
+      0.015917663356117245,
+      0.02117417874395547,
+      0.005909282140732844,
+      0.021292784717196644,
+      -6.431312798622479e-05,
+      0.004851168024139187,
+      0.0005586232882303374
     ],
-    "max_abs": 0.7931567305399019
+    "max_abs": 0.7931567355149383
   },
   "commands": 3001,
   "steps": 3000,
   "seconds": 60.00000000002736,
   "lowstate": false,
   "hardware_authorization": false,
-  "session_id": "sim-52dfda1556a8",
+  "session_id": "sim-6a4faf66db7e",
   "pose": "standing",
   "scene": null,
   "safety_checks": true,
@@ -286,12 +287,12 @@ Report: /home/runner/work/rl-d2/rl-d2/out/ci/sim/run-01/standing/report.json
       0.79
     ],
     "final_position": [
-      4.273209150865052,
-      0.6314124131102042,
-      0.7633382259086496
+      4.273209616231999,
+      0.6314124625957,
+      0.7633382256964385
     ],
-    "max_forward_position": 4.305293804267982,
-    "minimum_pelvis_height": 0.7482000845157771,
+    "max_forward_position": 4.305294265754283,
+    "minimum_pelvis_height": 0.7482000816691103,
     "fell": false,
     "upright_at_end": true
   },
@@ -301,71 +302,71 @@ Report: /home/runner/work/rl-d2/rl-d2/out/ci/sim/run-01/standing/report.json
     "metrics": {
       "reason": null,
       "joint_indices": [],
-      "weighted_rms": 1.4470485139225044e-06,
-      "weighted_energy": 2.0939494016453285e-12,
+      "weighted_rms": 1.4469980216026982e-06,
+      "weighted_energy": 2.0938032745221228e-12,
       "weighted_rms_limit": 1.5,
       "persistence_elapsed_secs": 0.0,
       "oscillatory_rms": [
-        1.3402615840556432e-06,
-        2.2805158649639116e-06,
-        9.839247067649708e-07,
-        2.666490717443798e-06,
-        1.7310927826515245e-06,
-        4.7508370033883543e-07,
-        8.81084913645706e-07,
-        2.4143337649437184e-06,
-        1.0103617224773286e-06,
-        2.7255206123804302e-06,
-        1.6123503338675798e-06,
-        4.0336521479338463e-07,
-        1.3142230413771434e-07,
-        3.6027120247908174e-08,
-        2.5200067974578774e-07,
-        1.621425419671872e-06,
-        5.170830205931654e-07,
-        6.61794517794284e-07,
-        3.3795971291088584e-07,
-        1.3317527512420402e-06,
-        1.3533609236018213e-07,
-        4.327604456565523e-07,
-        1.5956655795244578e-06,
-        5.386403719475139e-07,
-        6.828277064683592e-07,
-        3.242456514098779e-07,
-        1.2701964904201105e-06,
-        1.7869279314395191e-07,
-        4.5382427718421524e-07
+        1.340544312229497e-06,
+        2.27948133383247e-06,
+        9.852389714541008e-07,
+        2.6667110912149197e-06,
+        1.7314894434374241e-06,
+        4.7653469907859554e-07,
+        8.820979201851201e-07,
+        2.413549489738485e-06,
+        1.005938310098559e-06,
+        2.7262664388916293e-06,
+        1.61667133058911e-06,
+        3.9906267167010897e-07,
+        1.3137728233379778e-07,
+        3.592833557749318e-08,
+        2.517063320242921e-07,
+        1.6215357739041644e-06,
+        5.172229728491595e-07,
+        6.611766492443219e-07,
+        3.373587446434761e-07,
+        1.3304531350533105e-06,
+        1.3515566965691194e-07,
+        4.326423214155753e-07,
+        1.5951476281971695e-06,
+        5.387458949986366e-07,
+        6.832657184502704e-07,
+        3.249353748059217e-07,
+        1.2638061382092755e-06,
+        1.813062026184012e-07,
+        4.5407636730564226e-07
       ],
       "activity_rms": [
-        0.00011597076569944774,
-        0.0007522210161665262,
-        0.0006719871027716961,
-        5.3531969915156504e-05,
-        0.00016117102449657688,
-        2.3483173695893476e-05,
-        0.00021194501222769204,
-        0.0008133038753644135,
-        0.0005759883615583251,
-        6.052217674541128e-05,
-        0.00014878389582038374,
-        3.1033876462501553e-05,
-        7.082650724586637e-05,
-        3.5768601531175358e-06,
-        0.0001320722227686228,
-        0.00012073797227049409,
-        0.00017787520581764827,
-        5.435761432924063e-05,
-        0.0002039798411214468,
-        0.00015120358437860747,
-        5.465844049563881e-05,
-        8.49203049163516e-06,
-        0.00012958612583715155,
-        0.00013672787311089322,
-        4.467046427386716e-05,
-        0.0001652589108452288,
-        9.900878388558105e-05,
-        6.050126994436546e-05,
-        2.596005316614244e-05
+        0.00011596229297780155,
+        0.0007522133390542478,
+        0.0006719853007455563,
+        5.354275208509755e-05,
+        0.00016118652591161987,
+        2.347121384339839e-05,
+        0.00021195859941565044,
+        0.0008132987755601513,
+        0.0005759913007394273,
+        6.0513144279431855e-05,
+        0.0001488127204459705,
+        3.1054510463919084e-05,
+        7.082821843140913e-05,
+        3.577177543055908e-06,
+        0.00013207656026902945,
+        0.00012073412119455796,
+        0.0001778722618866073,
+        5.435909233244787e-05,
+        0.00020397163539301257,
+        0.00015118878880276287,
+        5.4661149645977824e-05,
+        8.497890282078563e-06,
+        0.00012958638932261847,
+        0.00013672754477903672,
+        4.466676725327708e-05,
+        0.00016525866186979928,
+        9.900274803470362e-05,
+        6.050004071749981e-05,
+        2.5953610872046165e-05
       ],
       "joint_weights": [
         4.0,
@@ -399,38 +400,38 @@ Report: /home/runner/work/rl-d2/rl-d2/out/ci/sim/run-01/standing/report.json
         0.25
       ],
       "energy_share": [
-        0.04668588632643578,
-        0.13516761935270505,
-        0.025161133449367927,
-        0.18479347034873828,
-        0.038941902477545774,
-        0.0029330315481109937,
-        0.020176321953461238,
-        0.15149597180501023,
-        0.02653140434105099,
-        0.19306582748126228,
-        0.03378277316902896,
-        0.0021143328601334363,
-        0.0004488948503987167,
-        3.3733823420411646e-05,
-        0.0016504785845185461,
-        0.05124620235482143,
-        0.005211806542545892,
-        0.008537172620925267,
-        0.0007421237711477523,
-        0.0028809365388175545,
-        2.975183465737074e-05,
-        0.0003042156872111926,
-        0.049630824065085316,
-        0.0056554287487827724,
-        0.009088453761195388,
-        0.0006831165360980516,
-        0.002620766346633905,
-        5.186812647001446e-05,
-        0.0003345506944199086
+        0.04670884477489564,
+        0.13505443736782335,
+        0.02523015635510808,
+        0.1848369152721765,
+        0.03896246974764822,
+        0.0029511809636183065,
+        0.020224154472798718,
+        0.15140812958736133,
+        0.02630143679613206,
+        0.19318498663077005,
+        0.03396645754481909,
+        0.00206961228409445,
+        0.00044861865112156776,
+        3.3551425325088975e-05,
+        0.00164674009363185,
+        0.0512567552002354,
+        0.005214992080916298,
+        0.00852183370992474,
+        0.0007395384013394923,
+        0.0028755171183817776,
+        2.9674631341704472e-05,
+        0.0003040708550413432,
+        0.049602070571379026,
+        0.005658039682895998,
+        0.009100752501443266,
+        0.0006860737056398164,
+        0.0025946436240448243,
+        5.340010594790585e-05,
+        0.0003349458441442292
       ]
     },
-    "sample_time_secs": 489.283714832,
+    "sample_time_secs": 197.681530474,
     "thresholds": {
       "weighted_rms_limit": 1.5,
       "persistence_secs": 0.5

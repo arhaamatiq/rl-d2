@@ -422,13 +422,74 @@ whatever the controller does. At the training randomization it is still 0 of
 8,192. Training with the host's projection in the loop is the obvious next
 recipe; it was not done for this submission.
 
-Why ankle pitch only: that is where the requests were, the budget on every
-joint was no better in either simulator apart from the two knee commands above,
-and a change confined to two joints leaves the rest of a controller that had
-passed everything exactly as it was.
+Why ankle pitch only, at this point: that is where the requests were, and a
+change confined to two joints leaves the rest of a controller that had passed
+everything exactly as it was. H22 then extended the budget to every joint, at
+the rating itself, which turned out to change even less.
 
 Tried and dropped: extrapolating each joint along its measured speed for 40 ms
 before projecting (it did not reduce the over-rating commands at +45 ms
 latency, because what changes the demand in transit is foot-strike
 acceleration, which the speed does not predict), and lower fractions (0.75 and
 0.7 did not help that tail either).
+
+## H22. The torque budget covers all 29 joints: the rating for every joint, 80% of it for ankle pitch
+H21 left two sessions of 608, both in the hardest pushed set, in which one knee
+command reached the host asking for 1.07 and 1.01 times the knee's rating. If
+the hardware checker stops on that (H21), it is a stopped run, and a stopped run
+costs days. The same projection now applies to every joint: a submitted target
+may ask for at most the joint's rating, and ankle pitch keeps its tighter 80%.
+In the safe hold too, where a joint moving very fast could otherwise ask for
+more than its rating in damping alone.
+
+The condition for keeping it was that no other number got worse. Checked
+against the build of H21, same seeds:
+
+| check | H21 build (ankle pitch only) | this build (all joints) |
+|---|---|---|
+| Arena's plant, 746 sessions of the matrix | | 744 identical to the last digit; the 2 that differ are the two knee sessions |
+| perturbed sessions passing | 608 of 608 | 608 of 608 |
+| perturbed sessions with a command over a rating | 2 | 0 |
+| largest request / rating, any joint, 608 sessions | 1.07 (knee) | 0.99 (knee) |
+| the two knee sessions: tilt peak, thrash peak | 0.249, 1.633 and 0.269, 1.010 | 0.249, 1.633 and 0.269, 1.008 |
+| undisturbed run: speeds, turn rate, end position, warnings | 0.343, 0.573, 0.396; 4.27 m, 0.63 m; none | the same |
+| official `sim.sh`, the archive on the Mac | 5 of 5, no warnings | 5 of 5, no warnings |
+| official `sim.sh`, arm64 Linux CI | 5 of 5, no warnings | 5 of 5, no warnings |
+| policy step in the arm64 container | 0.24 ms | 0.24 ms |
+| mjlab stress judge with the host clip, 40 seeds, 81,920 robots each | 48 falls, 40 stops (0.107%) | 43 falls, 43 stops (0.105%) |
+| the same at the training randomization, 8,192 robots | 0 | 0 |
+| the same with 0.5 m/s kicks, 2,048 robots | 11 | 12 |
+
+The judge does not repeat to the robot (H14), so its row needed more robots than
+usual to mean anything: on the first 8 seeds the two builds scored 19 and 22
+failures, and the H21 build had scored 22 on those same seeds a day earlier. At
+40 seeds the difference is 2 in 88, against a standard error of 13.
+
+Why the rating and not the host's own 90%: at 100% the host's clip, which works
+from fresher state, still decides the torque the robot gets in all but the rare
+case where the joint has moved by more than 10% of its rating's worth between
+the controller's look and the host's. That is why 744 sessions did not change
+at all. At 90% the two clips compete: 14 sessions changed (none failed, no
+aggregate got worse, the knee requests fell to 0.91). Both were run in full;
+the smaller change was kept.
+
+Neither level is protection against latency. With the hardest pushes **and**
+one or two extra control steps of latency (128 sessions each, outside the
+matrix, `runs/hw-01/sensitivity/`):
+
+| hardest pushes + extra latency | sessions passing | sessions with a non-ankle command over its rating | with an ankle command over |
+|---|---|---|---|
+| +1 step, H21 build | 126 of 128 | 9 | 25 |
+| +1 step, this build | 127 of 128 | 8 | 24 |
+| +1 step, all joints at 90% | 127 of 128 | 5 | 24 |
+| +2 steps, H21 build | 126 of 128 | 37 | 70 |
+| +2 steps, this build | 128 of 128 | 23 | 74 |
+| +2 steps, all joints at 90% | 125 of 128 | 21 | 75 |
+
+The budget is computed from the joint state the controller saw, and by the time
+a late command arrives a shoved robot's joints have moved. So the honest claim
+is narrow: at the simulator's latency no command asked any joint for more than
+its rating in 608 perturbed sessions; with more latency and a hard disturbance,
+some still do. Whether the checker stops on it, and what the latency is, are
+questions 7 and 3 in the write-up.
+
