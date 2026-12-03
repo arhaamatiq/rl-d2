@@ -147,7 +147,8 @@ Per session, time-stamped on one clock:
 
 | check | result |
 |---|---|
-| Your `bash sim.sh --seconds 60`, the submitted archive, on the Mac that built it | 5 of 5 `simulation_checks_complete`, 60 s each, 3,001 commands accepted, no warning in any report, robot ends 4.27 m ahead |
+| Your `bash sim.sh --seconds 60` on the hosted archive (the bytes at the URL in `g1-runner.json`, sha256 checked), native arm64 Linux (GitHub `ubuntu-24.04-arm`) | 5 of 5 `simulation_checks_complete`, 60 s each, 3,001 commands accepted, no warning in any report, robot ends 4.27 m ahead |
+| Same command, the same archive, on the Mac that built it | 5 of 5 `simulation_checks_complete`, no warning in any report |
 | Same command, native arm64 Linux (GitHub `ubuntu-24.04-arm`), image rebuilt from the submitted commit | 5 of 5 `simulation_checks_complete`, no warning in any report |
 | Your `--counterfactuals` | standing pose passes; the other five report `no_command` because the controller declines to arm a robot that is not standing (see below) |
 | Your plant, checker and motor gate driven in-process, 608 sessions with friction 0.3–2.0, mass, latency, sensor offsets, dropped commands and arbitrary arm poses, 480 of them with three pushes each | 608 pass: no fall, no motion stop |

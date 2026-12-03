@@ -1,0 +1,10 @@
+{
+  "status": "simulation_checks_complete",
+  "hardware_authorization": false,
+  "reports": [
+    {
+      "report": "/home/runner/work/rl-d2/rl-d2/out/hosted/sim/run-04/standing/report.json",
+      "problem": null
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+kit: g1-builder-kit sha256 of zip 42b235a847bd89ff2ce63bbc56ff6c157e9fb2617abe72cb4d2fff7f2038222c
+archive: /home/runner/work/rl-d2/rl-d2/out/hosted/submission.tar sha256 b2359a98a04cd369bdf116585a9794e45553b41d3eba500155201fb533742a8b
+host: Linux 7.0.0-1020-azure aarch64; docker 28.0.4 linux/arm64
+[2026-12-03T00:33:03Z] bash sim.sh --seconds 60 --output /home/runner/work/rl-d2/rl-d2/out/hosted/sim/run-01/standing
+  exit=0 simulation_checks_complete | within_limits None seconds 60.0
+[2026-12-03T00:34:42Z] bash sim.sh --seconds 60 --output /home/runner/work/rl-d2/rl-d2/out/hosted/sim/run-02/standing
+  exit=0 simulation_checks_complete | within_limits None seconds 60.0
+[2026-12-03T00:35:54Z] bash sim.sh --seconds 60 --output /home/runner/work/rl-d2/rl-d2/out/hosted/sim/run-03/standing
+  exit=0 simulation_checks_complete | within_limits None seconds 60.0
+[2026-12-03T00:37:07Z] bash sim.sh --seconds 60 --output /home/runner/work/rl-d2/rl-d2/out/hosted/sim/run-04/standing
+  exit=0 simulation_checks_complete | within_limits None seconds 60.0
+[2026-12-03T00:38:19Z] bash sim.sh --seconds 60 --output /home/runner/work/rl-d2/rl-d2/out/hosted/sim/run-05/standing
+  exit=0 simulation_checks_complete | within_limits None seconds 60.0

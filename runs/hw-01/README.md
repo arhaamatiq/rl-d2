@@ -22,7 +22,7 @@ says what they add up to.
 | # | item | status | evidence |
 |---|---|---|---|
 | 1 | Policy retrained on deployable inputs, hardware-matched settings and randomization | **done** | 98-value observation (IMU, encoders, command, gait clock, last action); the host's own gains and limits; randomized friction, mass and centre of mass, motor strength, gains, joint friction and inertia, actuation and sensor latency, pushes. `docs/hardware/DECISIONS.md` H2–H8, `tests/test_hw_*.py` |
-| 2a | arm64 image passes `bash sim.sh --seconds 60`, repeatedly | **done: 5 of 5 on the build machine, 5 of 5 on arm64 Linux CI** | The submitted archive on the development Mac: 5 of 5 `simulation_checks_complete`, no warning in any report ([`sim/`](sim/)). Native arm64 Linux CI runner, image rebuilt from the same commit: 5 of 5, no warnings ([`ci/`](ci/)). Earlier builds completed 4 of 25 on the Mac while it was short of memory, every other run stopped by the simulator's 0.2 s real-time deadlines, and 10 of 10 on CI ([`superseded/`](superseded/)). H20 |
+| 2a | arm64 image passes `bash sim.sh --seconds 60`, repeatedly | **done: 5 of 5 three times over** | The hosted archive, the exact bytes Arena will download, fetched and hash-checked by the arm64 Linux CI runner: 5 of 5 `simulation_checks_complete`, no warning in any report ([`hosted/`](hosted/)). The same archive on the development Mac: 5 of 5 ([`sim/`](sim/)). An image rebuilt by CI from the same commit: 5 of 5 ([`ci/`](ci/)). Earlier builds completed 9 of 30 on the Mac, most of them while it was short of memory and the simulator's 0.2 s real-time deadlines stopped the runs, and 20 of 20 on CI ([`superseded/`](superseded/)). H20 |
 | 2b | … and with `--counterfactuals` | **cannot be met with this kit, by any controller** | The standing pose passes. In the five non-standing poses the host's own startup controller trips the base-rotation limit before any submission can take over, so the kit's template fails the same way ([`baseline/`](baseline/)). This controller sends nothing in those poses: `no_command`, no violation ([`sim-cf/`](sim-cf/), [`ci/sim-cf/`](ci/sim-cf/)). H11 |
 | 3 | mjlab stress evaluation: zero falls at the run-1 commands under harder randomization | **zero at the training randomization; 0.10% at the wider stress level** | As deployed, with Arena's host clip modelled, 40 seeds × 2,048 robots at the `stress` level (wider than training): 43 falls and 43 motion stops in 81,920. At the training level: 0 of 8,192. With 0.5 m/s kicks at stress level: 12 of 2,048. An earlier figure of 0.018% left the host's torque clip out and is superseded. H14, H18, H21, H22 |
 | 3′ | Repeated passes in Arena's simulation | **608 of 608**, none with a command over any joint's torque rating | The kit's plant, checker and motor gate in-process, perturbed sessions with friction 0.3–2.0, mass, latency, sensor offsets, dropped commands and arbitrary arm start poses, 480 of them with three pushes each; plus arms hanging, waist locked, one and two extra control steps of latency. H12 |
@@ -94,9 +94,10 @@ Exact simulator commands, kit hash, archive hash and host are in
 `submission.tar` is hosted as the asset of release
 [`hw-01`](https://github.com/arhaamatiq/rl-d2/releases/tag/hw-01) (a prerelease,
 tagged at the commit the image was built from), at the URL `g1-runner.json`
-names. The `hosted-archive` job of the `arena-sim` workflow downloads it, checks
-the sha256 and runs the official check on those bytes; its outputs go in
-`hosted/`.
+names. The `hosted-archive` job of the `arena-sim` workflow downloaded it on an
+arm64 Linux runner, found the sha256 the manifest names, and ran the official
+check on those bytes: 5 of 5 `simulation_checks_complete`, no warnings
+([`hosted/`](hosted/)).
 
 1. **Upload** `rld2-g1-hw-01.zip` and `video.mp4` to Arena as a Unitree G1
    policy. The ZIP is not in the repository: `deploy/arena/package.sh runs/hw-01`

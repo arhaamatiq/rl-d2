@@ -359,6 +359,10 @@ quieter. Across the three builds the Mac completed 9 of 30 standing runs and
 the CI runner 15 of 15. A third job, `hosted-archive`, downloads the archive
 from the URL in `g1-runner.json` and runs the same check on those bytes.
 
+The final build (`6480e4e`, H22) repeated it: 5 of 5 on the Mac, 5 of 5 for the
+CI rebuild, and 5 of 5 for the hosted archive itself, downloaded from release
+`hw-01` and matched against the sha256 in the manifest before it was run.
+
 ## H21. The controller keeps its ankle requests inside the torque rating
 Arena's host applies its own gains, so a position target is a torque request:
 `kp × (target − q) − kd × dq`. The official report of the image built at

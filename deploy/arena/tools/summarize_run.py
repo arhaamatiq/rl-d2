@@ -301,7 +301,8 @@ def main() -> None:
     if official:
       out.setdefault("official_standing", {})[prefix or "local/"] = official
       passed = sum(o["builder_check"] == "simulation_checks_complete" for o in official)
-      other = load(base / "image.json") or {}
+      # The hosted archive is the run's own archive, fetched back: it has no image.json of its own.
+      other = load(base / "image.json") or ((image or {}) if prefix == "hosted/" else {})
       lines += [f"### The kit's own simulator, `bash sim.sh --seconds 60`: {label}", "",
                 f"{passed} of {len(official)} runs reported `simulation_checks_complete`. "
                 f"Image `{other.get('image_id', '?')}`, commit `{str(other.get('repository_commit', '?'))[:12]}`, "

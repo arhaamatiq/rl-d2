@@ -152,6 +152,18 @@ End of the 60 s run: 4.27 m ahead of the start, +0.63 m to the side.
 | left side | no_command |  | 0 | 0.0 | n/a | 0 |
 | right side | no_command |  | 0 | 0.0 | n/a | 0 |
 
+### The kit's own simulator, `bash sim.sh --seconds 60`: the hosted archive, downloaded by the arm64 Linux CI runner
+
+5 of 5 runs reported `simulation_checks_complete`. Image `sha256:7d9d820a4cd495a4084a286ccfad079768351ef21b2e584c404a95c902ffd025`, commit `6480e4eeff53`, policy `882e8cecf5b9`.
+
+| run | builder-check | status | reason | simulated s | handoff s | commands | joints with warnings |
+|---|---|---|---|---|---|---|---|
+| hosted/sim/run-01 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3001 | 0 |
+| hosted/sim/run-02 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3001 | 0 |
+| hosted/sim/run-03 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3001 | 0 |
+| hosted/sim/run-04 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3001 | 0 |
+| hosted/sim/run-05 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3001 | 0 |
+
 ### The kit's own simulator, `bash sim.sh --seconds 60`: a rebuild of the same commit, on the arm64 Linux CI runner
 
 5 of 5 runs reported `simulation_checks_complete`. Image `sha256:1912d98c133d601b1760412d7e9efeb8e9ee19140d7615f3bc9717d9faea4c05`, commit `6480e4eeff53`, policy `882e8cecf5b9`.

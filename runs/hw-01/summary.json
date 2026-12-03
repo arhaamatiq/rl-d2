@@ -885,6 +885,88 @@
     "thrash_event": false
    }
   ],
+  "hosted/": [
+   {
+    "run": "hosted/sim/run-01",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.274768182053081,
+     0.6317074441865227,
+     0.7633383031331734
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "hosted/sim/run-02",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273210034192457,
+     0.6314124282673157,
+     0.7633382255761187
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "hosted/sim/run-03",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.27320982146529,
+     0.6314132892496161,
+     0.7633382253718116
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "hosted/sim/run-04",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.273209966573453,
+     0.6314127363934022,
+     0.7633382255155601
+    ],
+    "thrash_event": false
+   },
+   {
+    "run": "hosted/sim/run-05",
+    "builder_check": "simulation_checks_complete",
+    "status": "within_limits",
+    "reason": null,
+    "seconds": 60.00000000002736,
+    "handoff": 2.0000000000000013,
+    "commands": 3001,
+    "warnings": 0,
+    "final_position": [
+     4.27321052219422,
+     0.6314130998964221,
+     0.7633382258163809
+    ],
+    "thrash_event": false
+   }
+  ],
   "ci/": [
    {
     "run": "ci/sim/run-01",
