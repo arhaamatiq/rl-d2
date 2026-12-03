@@ -1,99 +1,136 @@
-# Hardware track: RL-D2 on a real Unitree G1
+# Hardware: a walking policy for the Unitree G1 behind HIM Arena
 
-Goal: the policy this repo trains in minutes walks on a real 29-DoF G1 EDU, run
-by HIM Robotics through their Arena platform, on the first attempt: stand 10 s,
-walk forward at 0.3 and 0.5 m/s, turn slowly in place, no falls, no safety
-stops, clean logs back.
+**Status: qualified in simulation, not yet run on a robot.** Release
+[`hw-01`](https://github.com/arhaamatiq/rl-d2/releases/tag/hw-01) is the controller
+image prepared for the first physical test.
 
-This page is the map. It separates what existed before from what is new, and
-points at the evidence.
+The target is a 29-DoF G1 EDU operated by HIM Robotics through their Arena platform. The
+first test is deliberately modest: stand for 10 s, walk forward at 0.3 and then 0.5 m/s,
+turn in place and back, with no fall and no safety stop.
 
-| if you want | read |
+## Results in simulation
+
+| check | result |
 |---|---|
-| the result, numbers and exact commands for hardware run 1 | [`runs/hw-01/README.md`](../../runs/hw-01/README.md) |
-| what to send HIM (test plan, video and log requests, questions) | [`runs/hw-01/WRITEUP.md`](../../runs/hw-01/WRITEUP.md) |
-| why each design choice was made | [`DECISIONS.md`](DECISIONS.md) |
-| what could still go wrong on the robot | [`RISKS.md`](RISKS.md) |
-| how to rebuild, retest and resubmit | [`RUNBOOK.md`](RUNBOOK.md) |
+| Arena's own simulator (`sim.sh` from builder kit `e93c492-v1`, unmodified, native arm64 Linux) | 5 of 5 runs complete with no warnings, for the release archive as hosted (downloaded and sha256-checked by CI), for the same archive on the build machine, and for a CI rebuild of the commit |
+| Arena's plant, checker and motor gate driven in-process, 608 perturbed sessions | 608 pass. No command asks any joint for more than its torque rating |
+| The same with 1 or 2 extra control steps of latency, 384 sessions | 383 pass. 118 sessions contain a command over a rating |
+| GPU stress evaluation (mjlab), randomization wider than training | 86 failures among 81,920 simulated robot instances (0.10%): 43 falls, 43 motion stops |
+| The same at the training randomization | 0 of 8,192 |
+| Policy inference inside the arm64 container | 0.24 ms per step, 0.34 ms per control tick (deadline 200 ms) |
+| Training | 30 minutes on one RTX 4090; a checkpoint first passed the qualification threshold at 6.9 minutes |
 
-## Before: the v1 speedrun (tag `v1-speedrun`, branch `main`)
+Per-cohort tables, margins and the exact builds behind each row are in
+[`runs/hw-01`](../../runs/hw-01/README.md).
 
-A benchmark and a record. Nothing below was changed by the hardware work, and
-`git checkout v1-speedrun` reproduces it exactly.
+## Why the benchmark policy could not be deployed
 
-* **Task:** mjlab 1.6.0's stock `Mjlab-Velocity-Flat-Unitree-G1`, unmodified.
-* **Result:** time to a frozen robust-walking bar on one RTX 4090, stock 13.26 min →
-  Track A 4.69 min (2.83×), 5 seeds, cold start.
-* **How:** the whole rollout and the PPO update each replayed as one CUDA graph
-  (`src/rl_d2/systems`), plus KL 0.02, symmetry, 8 epochs, bf16, yaw weight 4.
-* **Where:** `src/rl_d2/{train,systems,eval}`, `bar/`, `results/`, `scripts/`,
-  `README.md`, `RULES.md`, `DECISIONS.md` (D1–D13), `LEDGER.md`.
+The policy from the training benchmark (branch `main`, tag `v1-speedrun`) is the wrong
+shape for this robot in five ways.
 
-Why that policy cannot go on a robot as it is:
-
-| v1 policy | what the robot behind Arena needs |
+| benchmark policy | what the robot behind Arena needs |
 |---|---|
-| observes base linear velocity | joints and IMU only |
+| observes base linear velocity | joint encoders and IMU only |
 | gains 40–99 N m/rad (mjlab defaults) | Arena applies its own: hip 150, knee 200, ankle 40, others 60 |
-| no notion of a host that balances the robot first and then hands over | a controller that arms only a standing robot and takes over from the host's crouch without a jolt |
+| starts from its own default pose | takes over from the host's balance controller, mid-crouch, without a jolt |
 | randomizes friction, CoM, encoder bias | also gains, motor strength, joint friction and inertia, latency, mass |
 | a network file | a linux/arm64 container speaking Arena's ROS 2 safety interface |
 
-## New: the hardware track (branch `hardware`)
+So this branch defines a hardware-matched task, retrains on it with the same CUDA-graph
+PPO trainer, and adds a controller and a test harness. The benchmark code is unchanged
+apart from a recipe lookup hook and one mirror rule for the gait-clock observation;
+`git checkout v1-speedrun` still reproduces the benchmark exactly.
 
-| path | what it is |
-|---|---|
-| `src/rl_d2/hw/spec.py` | Single source of truth: joint order, default pose, host gains, torque and position limits, action scale, observation layout |
-| `src/rl_d2/hw/env_cfg.py` | The hardware-matched task and its randomization levels: training (`train_v3`), judging (`stress`, wider than training) and `nominal` |
-| `src/rl_d2/hw/mdp.py` | Gait clock, gait and stand rewards (ported from unitree_rl_mjlab), deadbanded command |
-| `src/rl_d2/hw/recipes.py` | `hw_v3` (CUDA-graph runner), the submitted recipe, and `hw_v3_stock`; `hw_v1` and `hw_v2` are the two earlier official runs, kept as commits |
-| `src/rl_d2/hw/stress_eval.py` | Judge: run-1 schedule on thousands of robots under harder randomization; the hardware bar; time-to-bar scan |
-| `src/rl_d2/hw/bundle.py`, `export.py` | Checkpoint → `policy.npz` + `policy.json` (NumPy only) |
-| `deploy/arena/controller/` | The controller that runs on the robot: ROS-free core plus the ROS 2 Foxy node |
-| `deploy/arena/Dockerfile`, `build.sh`, `entrypoint.sh`, `selftest.py` | The linux/arm64 image, with a build-time self-test |
-| `deploy/arena/fetch_kit.sh`, `run_sim.sh` | Fetch Arena's builder kit by URL and hash; run its simulator unmodified (locally, and in CI on arm64 Linux) |
-| `deploy/arena/harness/kit_harness.py`, `run_matrix.sh` | The kit's plant, checker and motor gate in-process, for seeded testing and margins; the fixed matrix of cases run for every submission |
-| `deploy/arena/tools/render_trace.py`, `tools/summarize_run.py`, `package.sh` | Trace → MP4; every number of a run from its artifacts; assemble the upload ZIP |
-| `deploy/arena/bundle/` | The policy that is in the submitted image |
-| `tests/test_hw_*.py` | Spec vs kit, controller behaviour, training env vs controller parity, mjlab G1 vs kit G1 |
-| `runs/hw-01/` | Everything about hardware run 1: image identity, simulator outputs, video, evaluations, write-up |
-| `docs/hardware/` | This page, decisions, risks, runbook |
-
-**v1 files touched** (six, all additive; the v1 recipes behave exactly as before):
-
-| file | change |
-|---|---|
-| `src/rl_d2/train/recipes.py` | `get_recipe` imports `rl_d2.hw.recipes` when asked for an `hw_` recipe (3 lines) |
-| `src/rl_d2/systems/symmetry.py` | one mirror rule for the gait-clock observation (3 lines) |
-| `.gitignore` | `runs/hw-01/` is tracked; the kit, its venv, image archives and simulator traces are ignored |
-| `.github/workflows/ci.yml` | the test job sets `MUJOCO_GL=disable`, so the hardware parity tests run on a headless runner (4 lines) |
-| `README.md`, `ATTRIBUTION.md` | a pointer to this page; credits for the hardware track's sources |
-
-New beside them: `.github/workflows/arena-sim.yml`, which runs Arena's own
-simulator against the image on a native arm64 Linux runner.
-
-## How the pieces fit
+## Pipeline
 
 ```
-train (RTX 4090)                 judge                         package and check                 robot
+train (RTX 4090)                 evaluate                      package and check                 robot
 rl_d2.hw.recipes: hw_v3  ─▶  rl_d2.hw.stress_eval   ─▶  rl_d2.hw.export ─▶ deploy/arena/bundle
 4096 robots, CUDA graphs      2048 robots, stress DR         deploy/arena/build.sh ─▶ submission.tar (arm64)
 30 s wall-clock checkpoints   falls and Arena stops counted  run_matrix.sh: seeded, in-process
                                                              run_sim.sh: the kit's own sim.sh    ─▶  HIM Arena runner
 ```
 
-One spec drives all four stages, and the tests fail if any two of them disagree
-about the robot.
+One spec file (`src/rl_d2/hw/spec.py`: joint order, default pose, host gains, torque and
+position limits, action scale, observation layout) drives all four stages. The tests
+fail if the training environment, the controller and the kit disagree about the robot.
 
-## How the work went (three official training runs, one submission)
+## What the controller does
 
-| run | what changed | what it showed | kept as |
-|---|---|---|---|
-| `hw_v1` seed 0 | first hardware-matched recipe | Walks in Arena's plant. Rare stops under stress traced to foot friction near 2.0, the kit's own value (H15). | commit `dc76c3c`, `runs/hw-01/training/hw_v1_s0/` |
-| `hw_v2` seed 0 | foot friction 0.25–2.6 in training | Friction corner fixed, but 4 of 48 perturbed takeovers from the host failed: the policy's default pose was far from the host's handoff stance (H16). | commit `31238b0`, `runs/hw-01/training/hw_v2_s0/` |
-| `hw_v3` seed 0 | default pose = the host's stance; then, in the controller only: it owns the arms for 4 s after handoff (H17), holds heading (H19) and keeps every joint's torque request inside the joint's rating (H21, H22) | **Submitted.** Final checkpoint of a 30-minute run (H18). | `runs/hw-01/` |
+The policy is a 98→512→256→128→29 MLP evaluated in NumPy. Around it:
 
-## Status
+* **Arming gate.** Nothing is sent until the pelvis has been within 20° of upright, the
+  base nearly still and the legs in a standing configuration for 0.3 s. A seated or
+  fallen robot is left under the host's damping.
+* **Handoff.** From arming on, the policy runs with a zero velocity command, so the
+  host's blend goes from its stand into the policy's stand. The command schedule starts
+  when the host reports `control_ready`.
+* **Arms.** The controller moves the arms from wherever the host held them to the
+  policy's arm pose over 4 s, and shows the policy default arm angles meanwhile.
+* **Heading hold.** The IMU yaw at handoff plus the integral of the scheduled yaw rate is
+  the heading reference; the error feeds the yaw-rate command at 1.0/s, limited to
+  ±0.3 rad/s. Position is not controlled.
+* **Torque budget.** Arena's host applies its own gains, so a position target is a torque
+  request. Every target is projected so that its PD demand stays within the joint's
+  rating (80% of it for ankle pitch), from the joint state the controller last saw.
+* **Safe hold.** A tilt past 0.8 rad or a non-finite input latches a damping-only mode
+  for the rest of the session. The controller does not try to recover a fall.
 
-The done-when list from the brief, with where the evidence is, lives at the top of
-[`runs/hw-01/README.md`](../../runs/hw-01/README.md).
+The core is ROS-free (`deploy/arena/controller/core.py`), so the same code runs in the
+ROS 2 Foxy node, in unit tests and in the in-process test harness.
+
+## Three training iterations
+
+Each is one 30-minute run on one RTX 4090, kept as a commit with its records.
+
+| recipe | change | what testing showed |
+|---|---|---|
+| `hw_v1` | first hardware-matched recipe | Walks in Arena's plant. Rare failures under stress traced to foot friction near 2.0, which is the kit's own value. |
+| `hw_v2` | foot friction 0.25–2.6 in training | Friction case fixed, but 4 of 48 perturbed takeovers from the host failed: the policy's default pose was far from the host's handoff stance. |
+| `hw_v3` | default pose set to the host's stance | Released. The remaining issues were handled in the controller, without retraining: arm handling at takeover, heading hold, torque budget. |
+
+The reasoning and the measurements behind each step are in
+[`design-notes.md`](design-notes.md) (H15–H22).
+
+## Not yet validated
+
+Everything above is simulation. The assumptions that most need an answer from HIM or
+from the robot before or during the first test:
+
+* the gains on the real robot (the kit's profile is marked uncalibrated),
+* IMU frame and sign conventions,
+* whether the hardware state feed carries `control_ready`. If the field never appears,
+  the controller starts its schedule 8 s after arming. That fallback is untested against
+  the real interface and should be confirmed or removed before the run,
+* total sensor-to-motor latency, which directly erodes the torque budget,
+* whether the hardware checker stops on a command that exceeds a torque rating.
+
+[`limitations.md`](limitations.md) covers each of these, the known limits of the policy
+and the limits of the evidence.
+
+## Layout
+
+| path | contents |
+|---|---|
+| `src/rl_d2/hw/spec.py` | the robot as Arena presents it: joints, gains, limits, observation layout |
+| `src/rl_d2/hw/env_cfg.py`, `mdp.py` | hardware-matched task; training, stress and nominal randomization levels; gait-clock terms ported from unitree_rl_mjlab |
+| `src/rl_d2/hw/recipes.py` | `hw_v3` (released), `hw_v1`, `hw_v2` |
+| `src/rl_d2/hw/stress_eval.py` | GPU stress evaluator, qualification threshold, checkpoint scan |
+| `src/rl_d2/hw/bundle.py`, `export.py` | checkpoint → `policy.npz` + `policy.json` (NumPy only) |
+| `deploy/arena/controller/` | ROS-free controller core and the ROS 2 Foxy node |
+| `deploy/arena/Dockerfile`, `build.sh`, `selftest.py` | linux/arm64 image with a build-time self-test |
+| `deploy/arena/run_sim.sh` | runs the kit's `sim.sh` unmodified, locally and in CI |
+| `deploy/arena/harness/`, `run_matrix.sh` | the kit's plant, checker and motor gate in-process, for seeded tests and margins |
+| `deploy/arena/tools/` | trace → MP4; run summary generated from artifacts |
+| `tests/test_hw_*.py` | spec vs kit, controller behaviour, training-environment vs controller parity |
+| `runs/hw-01/` | the release build: identity, simulator outputs, evaluations, video |
+
+## Documents
+
+| | |
+|---|---|
+| [`runs/hw-01/README.md`](../../runs/hw-01/README.md) | results for the release build |
+| [`runs/hw-01/experiment-protocol.md`](../../runs/hw-01/experiment-protocol.md) | plan for the first physical test: schedule, space, logging, success criteria |
+| [`design-notes.md`](design-notes.md) | design decisions H1–H22 with the measurements behind them, including what was tried and dropped |
+| [`limitations.md`](limitations.md) | unverified assumptions, known limits, limits of the evidence |
+| [`reproduction.md`](reproduction.md) | retrain, evaluate, build and test, command by command |

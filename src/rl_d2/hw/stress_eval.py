@@ -471,8 +471,8 @@ def evaluate(env, total_s: float, schedule, checkpoint: Path, *, level: str, see
   return result
 
 
-# The hardware bar: what "hardware-qualified in simulation" means for a checkpoint.
-# Fixed before the official training run (docs/hardware/DECISIONS.md H14).
+# The hardware bar: the simulation qualification threshold for a checkpoint.
+# Fixed before the first full training run (docs/hardware/design-notes.md, H14).
 BAR = {
   "level": "stress",
   "envs": 2048,

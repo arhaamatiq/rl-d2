@@ -19,7 +19,7 @@ robot behind HIM Arena differs from Unitree's own deployment:
 Levels:
   ``train``     the first recipe's ranges (``hw_v1``).
   ``train_v2``  the same with a wider foot-friction range (``hw_v2``).
-  ``train_v3``  ``train_v2`` with wider leg start poses (``hw_v3``, the submitted recipe).
+  ``train_v3``  ``train_v2`` with wider leg start poses (``hw_v3``, the released recipe).
   ``stress``    harder than ``train`` in every randomized quantity; used only to judge.
   ``nominal``   no randomization, no noise; used for parity tests.
 """
@@ -128,13 +128,13 @@ LEVELS: dict[str, Randomization] = {
   ),
 }
 
-# Second training level, after the first official run was diagnosed: every robot that
+# Second training level, after the first full run was diagnosed: every robot that
 # tripped a stop under stress had foot friction at the edges of the first range
 # (mostly above 1.9), and the builder kit's own feet are at 2.0. The range now
 # covers the stress range on both sides. Nothing else changes.
 LEVELS["train_v2"] = replace(LEVELS["train"], foot_friction=(0.25, 2.6))
 
-# Third level (the submitted recipe, ``hw_v3``): the default pose itself changed to
+# Third level (the released recipe, ``hw_v3``): the default pose itself changed to
 # the host's handoff stance (see spec.DEFAULT_POSE), and episodes start anywhere
 # within 0.15 rad of it per leg joint, which covers the difference between the
 # default and the stance the host actually holds (at most 0.09 rad).
@@ -459,7 +459,7 @@ def make_hw_env_cfg(level: str = "train"):
   gate = {"command_name": "twist", "command_threshold": spec.COMMAND_DEADBAND}
   cfg.rewards = {
     # Reference weights are 1.0 and 1.0. Raised after two 15-minute development runs
-    # (docs/hardware/DECISIONS.md H13): yaw-rate error under stress fell by a third
+    # (docs/hardware/design-notes.md, H13): yaw-rate error under stress fell by a third
     # and the stops under stress halved.
     "track_linear_velocity": RewardTermCfg(
       func=hw_mdp.track_linear_velocity, weight=1.5, params={"std": math.sqrt(0.25), **cmd}

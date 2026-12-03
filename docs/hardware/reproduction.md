@@ -1,7 +1,11 @@
-# Runbook: retrain, requalify, rebuild, resubmit
+# Reproduction: train, evaluate, build, test
 
-Every command the hardware track uses, in the order a new run goes. `hw-02`
-stands for the next run directory; `hw-01` is the first submission.
+Every command used for the hardware work, in the order a new run goes. `hw-02` stands
+for a new run directory; `hw-01` is the released build.
+
+To check the released policy without retraining, skip step 2 and use
+`runs/hw-01/policy_checkpoint.pt` wherever a checkpoint is asked for. Steps 2 and 3 need
+an NVIDIA GPU; everything from step 4 on runs on an arm64 machine with Docker.
 
 ## 0. Once per machine
 
@@ -43,15 +47,19 @@ scripts/train.sh hw_v3 0 runs/hw_v3_s0 30     # recipe, seed, run dir, budget in
 
 Writes a portable checkpoint every 30 s of wall time to `runs/hw_v3_s0/checkpoints/`.
 
-## 3. Judge
+## 3. Evaluate
 
 ```bash
-# Time-to-hardware-bar: every checkpoint, in order, 2048 stress-randomized robots
+# First passage of the qualification threshold: every checkpoint, in order, 2048 stress-randomized robots
 .venv/bin/python -m rl_d2.hw.stress_eval --scan runs/hw_v3_s0
 
-# One checkpoint in full, without and with pushes
-.venv/bin/python -m rl_d2.hw.stress_eval --checkpoint runs/hw_v3_s0/checkpoints/policy_0058.pt --out stress.json
-.venv/bin/python -m rl_d2.hw.stress_eval --checkpoint runs/hw_v3_s0/checkpoints/policy_0058.pt --pushes --out stress_pushes.json
+# One checkpoint in full, without and with pushes. policy_0058.pt is the last checkpoint
+# of a 30-minute run; yours may be numbered differently.
+.venv/bin/python -m rl_d2.hw.stress_eval --checkpoint runs/hw_v3_s0/checkpoints/policy_0058.pt --out runs/hw-02/stress_eval/stress_eval.json
+.venv/bin/python -m rl_d2.hw.stress_eval --checkpoint runs/hw_v3_s0/checkpoints/policy_0058.pt --pushes --out runs/hw-02/stress_eval/stress_eval_pushes.json
+
+# As the robot sees it behind Arena's host: heading hold, torque budget, host clip
+.venv/bin/python -m rl_d2.hw.stress_eval --checkpoint runs/hw-01/policy_checkpoint.pt --as-deployed
 
 # Sensitivity to one randomization range (here: no sensor latency)
 .venv/bin/python -m rl_d2.hw.stress_eval --checkpoint ... --set "obs_lag_steps=(0,0)"
@@ -69,13 +77,14 @@ deploy/arena/build.sh rld2-g1:hw-02 runs/hw-02     # image, in-container self-te
 ```bash
 # In-process replica: every start pose, 64 + 32 seeded perturbed sessions, the
 # single-factor cases, and (BIG=256) 256 + 128 more on fresh seeds. 4 parallel jobs.
+# Results go to runs/hw-02/harness/.
 BIG=256 deploy/arena/run_matrix.sh runs/hw-02 deploy/arena/bundle 4
 
 # One case by hand
 deploy/arena/.venv-kit/bin/python -I deploy/arena/harness/kit_harness.py \
   --kit deploy/arena/.kit/g1-builder-kit --bundle deploy/arena/bundle --seeds 32 --jobs 4
 
-# The official check: the kit's own sim.sh, unmodified, real time. Idle machine only.
+# Arena's own check: the kit's sim.sh, unmodified, real time. Idle machine only.
 deploy/arena/run_sim.sh runs/hw-02/submission.tar runs/hw-02/sim 5 60 standing
 deploy/arena/run_sim.sh runs/hw-02/submission.tar runs/hw-02/sim-cf 1 60 counterfactuals
 ```
@@ -90,6 +99,13 @@ look at the last lines of that run's `policy.log`: the controller prints how lon
 ago it last received a state and last sent a command. A stale state means the
 simulator's own process stalled (host load), not the controller.
 
+`--counterfactuals` is expected to end in `review_required` with this kit version: the
+standing pose passes and the other five report `no_command` (design notes, H11).
+
+```bash
+python3 deploy/arena/tools/summarize_run.py runs/hw-02     # every table of the run, from its artifacts
+```
+
 ## 6. Video and package
 
 ```bash
@@ -102,16 +118,22 @@ ARCHIVE_URL=https://.../submission.tar deploy/arena/package.sh runs/hw-02     # 
 The image archive is larger than Arena's 100 MB upload limit, so the ZIP carries
 `g1-runner.json` (public URL + sha256) and `submission.tar` is hosted separately.
 
-## 7. Submit (manual)
+## 7. Submit
 
-1. Host `runs/hw-02/submission.tar` at a permanent public HTTPS URL; the sha256 is in `image.json`.
+1. Host `runs/hw-02/submission.tar` at a permanent public HTTPS URL; the sha256 is in
+   `image.json`. Pushing `g1-runner.json` then makes CI download that URL, check the
+   hash and run Arena's simulator on those bytes. An unreachable URL fails the job.
 2. Upload the ZIP and `video.mp4` to Arena as a Unitree G1 policy.
-3. Send HIM the Arena link and the write-up.
+3. Send HIM the Arena link and the test protocol.
+
+The ZIP is a deployment and evidence bundle: controller source, the hardware task
+definition, tests, reports. It does not contain the trainer or the lockfile, so
+retraining needs this repository at the commit named in the ZIP's `source/COMMIT`.
 
 ## 8. After a hardware run
 
 Put the returned video and logs under `runs/hw-0N/hardware/`. Compare the logged
 `rt/lowstate` and commands with the simulator trace of the same schedule
 (tracking, torque, joint ranges, state-feed rate). If the robot's gains, latency
-or joint friction differ from the assumptions in `DECISIONS.md` H3 and H8, change
+or joint friction differ from the assumptions in `design-notes.md` H3 and H8, change
 `src/rl_d2/hw/spec.py` or the ranges in `env_cfg.py`, rerun from step 1.

@@ -14,16 +14,18 @@ It holds the pose it first measures.
 | | left side | violation | `base_angular_speed_limit` | 0.47 s | none |
 | | right side | violation | `base_angular_speed_limit` | 0.42 s | none |
 
-What this establishes:
+Observations:
 
 * The first standing run was stopped by a timing deadline inside the simulator, not by
   anything the robot did. The second shows what the template actually does: it falls
   2.5 s after handoff, because holding a fixed pose is not balancing.
 * In the five non-standing poses the stop happens before any handoff
   (`policy_handoff_at_secs: null`), while the host's own startup controller is driving
-  the robot. No submitted controller has authority in that window, so
-  `--counterfactuals` cannot reach `simulation_checks_complete` with this kit version.
-  See `docs/hardware/DECISIONS.md` H11.
+  the robot. So the kit's own template does not reach `simulation_checks_complete`
+  under `--counterfactuals`. The likely reason is that the startup controller acts
+  before a submission has authority, which would make the mode unreachable for any
+  controller with this kit version; that reading has not been confirmed by HIM. See
+  `docs/hardware/design-notes.md`, H11.
 
 Traces (47 MB each) are not kept; reports, guards and controller logs are. The only edit
 to those files: the absolute output directory in `builder-check.json` and `summary.json`

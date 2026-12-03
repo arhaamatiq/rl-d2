@@ -93,7 +93,7 @@ def _by_pattern(table: dict[str, float], default: float | None = None) -> tuple[
 # hip pitch -0.40, knee +0.74, ankle pitch -0.35 at handoff (measured in the kit's
 # plant), a crouch at 0.756 m pelvis height. With a near-straight default pose the
 # policy had to stand up during the one-second handoff blend, and one policy tipped
-# backward doing it (docs/hardware/DECISIONS.md H16).
+# backward doing it (docs/hardware/design-notes.md, H16).
 DEFAULT_POSE: tuple[float, ...] = _by_pattern(
   {
     "hip_pitch": -0.312,

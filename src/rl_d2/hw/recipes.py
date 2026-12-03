@@ -1,13 +1,13 @@
 """Hardware-track recipes.
 
-``hw_v3`` is the submitted recipe: the hardware task trained with the v1 speedrun's
+``hw_v3`` is the released recipe: the hardware task trained with the v1 speedrun's
 Track A machinery (rollout and PPO update as CUDA graphs, KL target 0.02,
 left-right symmetry augmentation, 8 epochs, bf16 autocast). ``hw_v3_stock`` is the
 same task on the unmodified rsl_rl runner, kept as the fallback and as the
 "what did the graphs buy" comparison for this task.
 
 Two earlier recipes were run and are recorded in ``runs/hw-01/training`` and
-``docs/hardware/DECISIONS.md``. They differ from ``hw_v3`` in the default pose,
+``docs/hardware/design-notes.md``. They differ from ``hw_v3`` in the default pose,
 which lives in ``rl_d2.hw.spec``, so they are reproduced from their commits, not
 from this file:
 

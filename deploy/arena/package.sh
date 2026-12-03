@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Assemble the Arena upload for a hardware run: one source ZIP and one MP4.
+# Assemble the Arena upload for a hardware run: one ZIP (deployment source and evidence)
+# and one MP4.
 #   deploy/arena/package.sh RUN_DIR
 # RUN_DIR (for example runs/hw-01) must already hold image.json (from build.sh), the
 # simulator outputs under sim/, and video.mp4. Writes RUN_DIR/rld2-g1-<run>.zip.
@@ -37,8 +38,11 @@ top="$stage/rld2-g1-$name"
 mkdir -p "$top/source/deploy" "$top/source/src/rl_d2" "$top/evidence"
 cp "$run/g1-runner.json" "$top/"
 cp "$run/README.md" "$top/README.md"
-[[ -f "$run/WRITEUP.md" ]] && cp "$run/WRITEUP.md" "$top/"
-# Source: everything needed to rebuild the image and retrain the policy. No kit files.
+[[ -f "$run/experiment-protocol.md" ]] && cp "$run/experiment-protocol.md" "$top/"
+# Source: the deployment code, the hardware task definition and its tests, which is
+# enough to rebuild the image from the bundled policy. Retraining also needs the trainer
+# and the lockfile, so it needs the repository at the commit written to source/COMMIT.
+# No kit files.
 rsync -a --exclude '.kit' --exclude '.venv-kit' --exclude 'out' --exclude '__pycache__' \
   "$here/" "$top/source/deploy/arena/"
 rsync -a --exclude '__pycache__' "$repo/src/rl_d2/hw" "$top/source/src/rl_d2/"
@@ -49,11 +53,13 @@ cp "$repo"/tests/test_hw_*.py "$top/source/tests/"
 git -C "$repo" rev-parse HEAD > "$top/source/COMMIT"
 # Evidence: reports, guards, controller logs, image identity. Traces stay in the repo
 # (they embed the kit's compiled model and are large); the MP4 is rendered from them.
-for f in "$run"/image.json "$run"/selftest.json "$run"/summary.md "$run"/summary.json \
-         "$run"/stress_eval*.json "$run"/harness_*.json; do
+for f in "$run"/image.json "$run"/selftest.json "$run"/summary.md "$run"/summary.json; do
   [[ -f "$f" ]] && cp "$f" "$top/evidence/"
 done
-# Official simulator outputs: the submitted archive on the build machine (sim, sim-cf),
+for d in harness stress_eval; do
+  [[ -d "$run/$d" ]] && rsync -a "$run/$d" "$top/evidence/"
+done
+# Outputs of Arena's simulator: the release archive on the build machine (sim, sim-cf),
 # the hosted archive as CI downloaded it (hosted/), the CI rebuild on native arm64 Linux
 # (ci/), and the harness batches outside the matrix (sensitivity/).
 for d in sim sim-cf ci hosted sensitivity; do

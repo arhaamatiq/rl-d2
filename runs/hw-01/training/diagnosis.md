@@ -1,4 +1,8 @@
-# Which robots fail under stress, and why
+# Failure diagnosis
+
+Two investigations that changed the training recipe. All robots here are simulated.
+
+## Stress failures of `hw_v1`
 
 Tool: `scripts/debug/hw_diag_failures.py <checkpoint> <seed> <robots>`. It replays the
 stress evaluation, records each failed robot's failure type and time, and prints that
@@ -6,7 +10,7 @@ robot's sampled physical parameters next to the population's.
 
 Recipe `hw_v1`, seed 0 (training foot friction 0.35–2.0; stress level 0.25–2.2).
 
-## Checkpoint 35 (19.0 min), evaluation seed 9001, 2,048 robots: 5 failures
+### Checkpoint 35 (19.0 min), evaluation seed 9001, 2,048 robots: 5 failures
 
 | robot | failure | time | command then | foot friction | torso mass | min kd scale |
 |---|---|---|---|---|---|---|
@@ -19,7 +23,7 @@ Recipe `hw_v1`, seed 0 (training foot friction 0.35–2.0; stress level 0.25–2
 Population: foot friction mean 1.36, 95th percentile 2.09. Gains, armature, joint
 friction, damping and motor strength of the failed robots are unremarkable.
 
-## Checkpoint 57 (30.0 min, final), evaluation seed 9002, 4,096 robots: 3 failures
+### Checkpoint 57 (30.0 min, final), evaluation seed 9002, 4,096 robots: 3 failures
 
 | robot | failure | time | command then | foot friction |
 |---|---|---|---|---|
@@ -30,7 +34,7 @@ friction, damping and motor strength of the failed robots are unremarkable.
 Surviving robots: peak base angular speed per axis, 99.9th percentile 3.1 / 2.3 / 2.7
 rad/s, maximum 3.6 / 2.5 / 3.5 (limit 6.0).
 
-## Reading
+### Interpretation
 
 Seven of the eight failures are at foot friction 1.9 or above: the top 15% of the
 stress range and beyond what training covered, and the failures happen while turning in
@@ -41,7 +45,7 @@ the stress level adds latency, noise and weaker motors on top). Recipe `hw_v2` t
 foot friction 0.25–2.6.
 
 
-# The handoff: why `hw_v2` fell in Arena's plant
+## Handoff failures of `hw_v2` in Arena's plant
 
 Tool: `deploy/arena/harness/kit_harness.py --seeds 32` (perturbed plant and sensors),
 then a per-step trace of one failing seed.
@@ -83,7 +87,7 @@ Both policies stand the robot up from the crouch during the blend. One lurches f
 and recovers; the other leans back and does not. Unperturbed, the takeover drift was
 9 cm (`hw_v1`) and 7 cm (`hw_v2`), so nominal runs hid it.
 
-## `hw_v3` seed 0, final checkpoint: which stress-randomized robots still fail
+## Remaining stress failures of `hw_v3` seed 0, final checkpoint
 
 `scripts/debug/hw_diag_failures.py` on the final checkpoint (`policy_0058.pt`), stress
 level, 2,048 robots per seed. Population: foot friction uniform 0.25 to 2.2.

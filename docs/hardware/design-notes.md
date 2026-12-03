@@ -1,25 +1,31 @@
-# Hardware track decisions
+# Hardware design notes
 
-Every non-obvious choice on the `hardware` branch, in the order it was made, with
-the evidence behind it. The v1 speedrun's decisions are in the top-level
-[`DECISIONS.md`](../../DECISIONS.md) (D1 to D13) and are not changed by anything here.
+Design decisions for the hardware work, in the order they were made, each with the
+measurement behind it. Dead ends are kept. The benchmark's own decisions are in
+[`docs/methodology.md`](../methodology.md) (D1–D13).
 
-Sources referred to below:
+Section numbers H1–H22 are stable. Code comments cite them, and the released controller
+cites H21 and H22 as `DECISIONS H21, H22`, after this file's former name.
+
+Nothing here has run on a physical robot. Every count of "robots" below is a count of
+simulated robot instances.
+
+Sources:
 * **Kit**: HIM Arena G1 builder kit `e93c492-v1`
   (<https://arena.himrobotics.com/policy-contracts/g1-builder-kit-e93c492-v1.zip>,
   sha256 `42b235a8…2222c`, upstream revision `e93c4926…c397`).
 * **Unitree reference**: `unitreerobotics/unitree_rl_mjlab` at `f954f6e` (Apache-2.0),
   task `Unitree-G1-Flat` and `deploy/robots/g1`.
 
-## H1. The kit decides the interface, and the repo records the kit instead of copying it
+## H1. The builder kit defines the interface
 The kit has no licence of its own; it only carries third-party notices for the
 Unitree meshes and the NVIDIA balance model it bundles. So no kit file is
 committed. `deploy/arena/fetch_kit.sh` downloads the zip, checks its sha256 and
 unpacks it into the git-ignored `deploy/arena/.kit/`; the Dockerfile takes the
-kit's ROS message package from there as a build context. Where the handoff
-brief and the kit disagree, the kit wins (H3, H10).
+kit's ROS message package from there as a build context. Arena's interface
+specification takes precedence over the Unitree reference wherever the two differ (H3).
 
-## H2. Deployable observation: IMU, encoders, command, clock, last action
+## H2. Observation: IMU, encoders, command, gait clock, last action
 The v1 policy reads base linear velocity, which the robot cannot measure (the
 kit: "Base position/velocity needs a configured qualified source"). The hardware
 policy is retrained on a 98-value observation, the same terms in the same order
@@ -30,8 +36,8 @@ terms (base velocity, foot contact). The kit's state feed also exposes simulator
 ground truth (base position and velocity, height); the controller reads only
 `q`, `dq`, `quat`, `gyro` and the startup flags.
 
-## H3. Gains are the host's, not the reference's
-The brief said to copy Unitree's gains (40 to 99 N m/rad). The kit overrides that:
+## H3. Gains: the host's profile, not Unitree's
+The Unitree reference trains on gains of 40 to 99 N m/rad. They do not apply here:
 `JointRules.process_command` → `checked_targets` builds every accepted command
 with `"kp": limits.kp, "kd": limits.kd` from `profiles/g1_type5.template.json`,
 whatever the submission sent ("Host-approved gains apply"). The robot therefore
@@ -42,7 +48,7 @@ so the actuators in `rl_d2.hw.env_cfg` use the profile values and
 Torque limits are 90% of the profile ratings, the budget the kit's
 `limit_torque_target` clips position targets to.
 
-*Open question for HIM (in the write-up): the profile is named "template" and
+*Open question for HIM (test protocol, question 1): the profile is named "template" and
 marked `profile_calibrated: false`. If the robot's real profile has other gains
 the policy should be retrained on them; training randomizes kp ±15% and kd
 −30/+60% as cover.*
@@ -78,17 +84,17 @@ Command deadband (|v| + |w| ≤ 0.1 means stand) is applied where the command is
 read instead of where it is sampled, so mjlab's stock command term, which the
 CUDA-graph runner patches, stays untouched.
 
-## H7. Position targets are clipped to the joint limits in training, as the host clips them
+## H7. Position targets clipped to joint limits in training
 mjlab leaves position targets unbounded, so a target past a joint limit acts as
 extra torque in simulation; the kit clips every target to the profile limits
 first. The parity test caught the controller and the environment disagreeing on
 an ankle-roll target. Both now clip to the profile's hard limits.
 
 ## H8. Randomization: centred on the kit's plant, wider than the reference
-Values are those of the submitted recipe (`hw_v3`); the two rows that changed
-after the first official runs say so.
+Values are those of the released recipe (`hw_v3`); the two rows that changed
+after the first full training runs say so.
 
-| quantity | training | stress (judging only) | reference |
+| quantity | training | stress (evaluation only) | reference |
 |---|---|---|---|
 | foot friction | 0.25 – 2.6 (was 0.35 – 2.0, H15) | 0.25 – 2.2 | 0.3 – 1.6 |
 | kp scale / kd scale | 0.85–1.15 / 0.7–1.6 | 0.75–1.25 / 0.5–2.0 | none |
@@ -110,7 +116,7 @@ the real G1's reflected inertias (0.0036 to 0.025) are both inside the training
 ranges. Commands train on vx −0.5…1.0, vy ±0.4, wz ±1.0; the hardware test uses
 vx 0.3 and 0.5 and wz ±0.4.
 
-## H9. Same PPO machinery as the v1 record
+## H9. Trainer: the benchmark's CUDA-graph PPO
 `hw_v1` = the hardware task on the v1 Track A runner: rollout and update as CUDA
 graphs, KL target 0.02, symmetry augmentation, 8 epochs, bf16. The mirror map
 gained one rule for the gait clock (both components flip: the mirrored gait is
@@ -118,14 +124,18 @@ the same gait half a period later). One capture blocker appeared (a tensor built
 from a Python tuple inside the gait reward) and was fixed by building it once.
 Measured: 0.39 to 0.47 s per iteration at 4096 envs, the same as Track A.
 
-## H10. The controller only arms a robot that is standing, and never fights a fall
+## H10. Controller: arming gate, handoff, safe hold
 * **Arming gate.** Nothing is published until the pelvis has been within 20° of
   upright, the base nearly still and every leg joint inside a standing band for
   0.3 s. The first command is what starts the host's startup balance controller,
   so a robot that is seated or lying down is left alone under the host's damping.
 * **Handoff.** The policy runs with a zero command from arming, so the host's
   blend goes from its stand into the policy's stand; the command schedule starts
-  when the host reports `control_ready`.
+  when the host reports `control_ready`. If the state feed never carries a
+  `control_ready` field at all, the schedule starts 8 s after arming. The
+  simulator always sends the field, so that path is covered by a unit test only;
+  it is an assumption about the hardware interface and is listed as such in
+  [`limitations.md`](limitations.md).
 * **Arms.** Arm targets follow the measured arm angles until handoff. Without
   this the report listed elbow torque warnings (26 N m demand against 25) while
   the host still held the arms. What happens after handoff is H17.
@@ -136,37 +146,47 @@ Measured: 0.39 to 0.47 s per iteration at 4096 envs, the same as Track A.
   host's own observation ids, so dropped, bunched or faster messages cannot
   change the control period.
 
-## H11. `--counterfactuals` cannot report `simulation_checks_complete` with this kit
-The brief requires it; the kit makes it unreachable for any submission.
-`check_report.py` demands a recorded policy handoff in all six start poses, but
-`StartupBalance` only hands over after the pelvis has been within 0.15 rad of
-upright for a second, and in the five non-standing poses the host's own balance
-controller, which runs as soon as a first command is accepted and ignores the
-submission until handoff, throws the robot around: `base_angular_speed_limit` at
-0.35 to 0.60 s in all five, with `policy_handoff_at_secs: null`. The kit's own
-template controller produces exactly this (baseline in `runs/hw-01/baseline/`),
-and the in-process replica reproduces the stop times to the millisecond.
-Given that, the safest available behaviour is H10's gate: in those poses the
-controller sends nothing, the robot stays in host damping and the report is
-`no_command` with zero commands and no violation. This is recorded as a kit
-limitation to raise with HIM, not as a pass.
+## H11. `--counterfactuals` does not complete with kit `e93c492-v1`
+The kit's `--counterfactuals` mode starts the robot in six poses and
+`check_report.py` requires a recorded policy handoff in all six before it reports
+`simulation_checks_complete`. Neither this controller nor the kit's own template
+gets there.
 
-## H12. Evidence comes from three places, and only one of them is official
-1. `bash sim.sh` from the kit, unmodified, in Docker on native arm64: the official
-   check. Real time, so one run costs a minute, and on Docker Desktop it is
-   sensitive to host load (a stall of 0.2 s in the kit's own simulator process is
+What was observed: with the template controller, all five non-standing poses stop
+on `base_angular_speed_limit` at 0.35 to 0.60 s with `policy_handoff_at_secs: null`
+(`runs/hw-01/baseline/`), and the in-process harness reproduces those stop times to
+the millisecond.
+
+Suspected cause, from reading the kit: `StartupBalance` hands over only after the
+pelvis has been within 0.15 rad of upright for a second, and the host's balance
+controller starts as soon as a first command is accepted and does not use the
+submitted commands until handoff. From a seated or lying start it throws the robot
+around before any handoff can happen. If that reading is right, no submission-side
+behaviour passes this mode. None has been found, but only two controllers were
+actually tested.
+
+Given that, the safest available behaviour is H10's gate. In the five non-standing
+poses the controller sends nothing, the robot stays in host damping, and the report
+is `no_command` with zero commands and no violation. This is a failure to complete
+the check, not a pass, and it is raised with HIM as a suspected startup-controller
+limitation.
+
+## H12. Three sources of evidence
+1. `bash sim.sh` from the kit, unmodified, in Docker on native arm64: Arena's
+   official pre-submission check. It runs in real time, so one run costs a minute,
+   and on Docker Desktop it is sensitive to host load (a stall of 0.2 s in the kit's own simulator process is
    a `loop_progress` or `checked_command_expired` violation; it happened to the
    kit's template and to an idle no-command run while the Mac was busy).
 2. `deploy/arena/harness/kit_harness.py`: the kit's plant, checker and motor gate
    imported and driven in-process on a virtual clock. Used for seeded
-   perturbations and per-substep margins. It reproduced the official template run
+   perturbations and per-substep margins. It reproduced the template controller's `sim.sh` run
    to the millisecond (fall at 4.472 s, pelvis height 0.47425 m) but has no ROS
    or container in it.
 3. `rl_d2.hw.stress_eval`: mjlab on GPU, thousands of robots, harder
    randomization than training, with Arena's stops recomputed.
 
-## H13. Tracking weights 1.5 (linear) and 2.5 (yaw), and sensor latency in training
-Three 15-minute development runs on development seeds 201 to 203, judged with the
+## H13. Tracking weights 1.5 / 2.5 and sensor latency in training
+Three 15-minute development runs on development seeds 201 to 203, scored with the
 stress evaluator on 2,048 robots:
 
 | run | change | failures (falls) | walk error | turn yaw error | standing yaw error |
@@ -182,36 +202,37 @@ at stress level it had none. Sensor latency (each IMU and encoder term delayed b
 0 or 1 control step) was therefore added to training. The stress level keeps
 longer actuation latency than training (30 ms against 20 ms).
 
-## H14. The hardware bar, fixed before the first official run
-A checkpoint is hardware-qualified in simulation when, on 2,048 robots at the
+## H14. Simulation qualification threshold, fixed before the first full run
+A checkpoint meets the threshold (the *hardware bar* in the code) when, on 2,048 robots at the
 `stress` level, seed 9001, playing the run-1 schedule: no robot falls and none
 trips an Arena motion stop (base angular speed over 6 rad/s, or the checker's
-thrash score at or above 1.5 for 0.5 s, both judged from 2 s on, the host's own
+thrash score at or above 1.5 for 0.5 s, both counted from 2 s on, the host's own
 startup window); and mean velocity error is at most 0.20 m/s on the walk
 segments, 0.25 rad/s on the turn segments and 0.12 m/s on the stand segments.
-Time-to-hardware-bar is the wall-clock time of the first checkpoint that passes,
-from a cold start, checkpoints every 30 s, as in the v1 rules.
+The reported time is the wall-clock time of the first checkpoint that passes,
+from a cold start, checkpoints every 30 s, as in the benchmark protocol. Passing
+it is a statement about simulation only.
 
-What the first official run showed about this bar: its zero-failure clause sits
+What the first full run showed about this threshold: its zero-failure clause sits
 at the noise floor. Of the 40 checkpoints trained for more than 10 minutes, 6
 passed and the rest failed with 1 to 6 robots of 2,048 (82 of 81,920 pooled,
 0.10%), and the same checkpoint scored 0 and 2 on two evaluations (MuJoCo Warp
 is not bitwise repeatable and the noise stream differs). The pass time is
-reported as measured, together with the pooled failure rate, which is the
-steadier number.
+therefore a first-passage time and not evidence of convergence. It is reported as
+measured, together with the pooled failure rate, which is the steadier number.
 
 ## H15. Recipe `hw_v2`: foot friction 0.25–2.6 in training (was 0.35–2.0)
-First official run (`hw_v1`, seed 0, 30 minutes, commit `dc76c3c`): first
-checkpoint to pass the bar at 8.9 minutes; final checkpoint 0 falls and 2 stops
+First full run (`hw_v1`, seed 0, 30 minutes, commit `dc76c3c`): first
+checkpoint to pass the threshold at 8.9 minutes; final checkpoint 0 falls and 2 stops
 in 2,048 on its dedicated evaluation, 7 of 2,048 with 0.5 m/s pushes.
 A per-robot diagnostic of the failures (`runs/hw-01/training/diagnosis.md`)
 found that in 7 of 8 failed robots foot friction was above 1.9, the top of the
 stress range and at or past the top of the training range; the eighth was at the
 slippery end. Arena's plant has foot friction 2.0. So the one weak corner of the
 policy was the kit's own nominal contact condition. `hw_v2` widens the training
-range to 0.25–2.6 and changes nothing else. The bar is not changed: it still
-judges at 0.25–2.2, which training now covers on both sides (the one quantity in
-which the judge is no longer harder than training).
+range to 0.25–2.6 and changes nothing else. The threshold is not changed: it still
+evaluates at 0.25–2.2, which training now covers on both sides (the one quantity in
+which the evaluation is no longer harder than training).
 
 ## H16. Recipe `hw_v3`: the default pose is the host's handoff stance
 `hw_v2` (seed 0, commit `31238b0`) fixed the friction corner: its final checkpoint
@@ -236,10 +257,10 @@ starts each episode anywhere within 0.15 rad of it per leg joint. Nothing else
 changes from `hw_v2`. The in-process harness now reports the takeover directly
 (worst tilt, horizontal speed and drift in the 3 s after handoff).
 
-What this cost: two official 30-minute runs that are not the submitted policy.
-What it bought: the failure was found in a simulator instead of on HIM's robot.
+This cost two 30-minute training runs that were never released. It also meant the
+failure showed up in a simulator and not on HIM's robot.
 
-## H17. After handoff the controller moves the arms itself, and the policy does not see them until they have arrived
+## H17. Arm handling at takeover
 `hw_v3` at an early checkpoint passed 25 of 25 perturbed takeovers, so the pose
 fix of H16 held. Two more things were then found in the same place.
 
@@ -274,16 +295,17 @@ transient and raised the perturbed one (it holds the policy away from the
 targets it is asking for exactly when it needs them), so it is not in the
 controller.
 
-## H18. The submitted policy is the final checkpoint of `hw_v3` seed 0, not a hand-picked one
+## H18. Checkpoint selection: the final checkpoint of `hw_v3` seed 0
 `hw_v3` seed 0 (commit `cf7fe82`, one RTX 4090, cold start, 30 minutes): the first
-checkpoint to meet the hardware bar came at 6.9 minutes of wall-clock time
-(5.6 minutes of training). After 10 minutes, 6 of 39 checkpoints meet the bar's
+checkpoint to pass the qualification threshold came at 6.9 minutes of wall-clock
+time (5.6 minutes of training). After 10 minutes, 6 of 39 checkpoints meet the threshold's
 zero-failure clause on its 2,048 robots and the rest miss it by 1 to 3 robots
 (48 of 79,872 pooled, 0.06%), the same noise floor as in H14.
 
-Could a better checkpoint be picked from the run? Tested, with the answer fixed
-in advance: switch away from the final checkpoint only if a candidate has zero
-failures both on the seeds used to pick it and on seeds never used for anything.
+Whether a better checkpoint could be picked from the run was tested with the
+criterion fixed in advance: switch away from the final checkpoint only if a
+candidate has zero failures both on the seeds used to pick it and on seeds never
+used for anything.
 
 | checkpoint | seeds 9001–9004 (used to pick) | seeds 9005–9008 (fresh) |
 |---|---|---|
@@ -292,21 +314,23 @@ failures both on the seeds used to pick it and on seeds never used for anything.
 | k=58, final (30.0 min) | 4 falls of 8,192 | 1 fall + 1 stop of 8,192 |
 
 On fresh seeds the picked checkpoints are no better than the final one: their
-clean scores were the selection, not the policy. So the submission is the final
-checkpoint, the one nobody chose, and its honest stress figure is 5 falls and
+clean scores were the selection, not the policy. So the release uses the final
+checkpoint, which involved no selection. Its stress result is 5 falls and
 1 motion stop in 16,384 robots (0.04%) at a randomization level wider than
-training in every quantity. In Arena's own plant the same policy passed all 608
-perturbed sessions with the final controller (H12, source 2).
+training in every physical and sensor parameter except foot friction (H8). In
+Arena's own plant the same policy passed all 608 perturbed sessions with the
+final controller (H12, source 2).
 
-The brief asked for zero falls under harder randomization. That is met in
-Arena's plant and at the training randomization in mjlab (0 of 8,192), and
-missed by 0.04% at the wider stress level (0.02% as deployed, with the heading
-hold of H19: 2 falls and 1 stop in 16,384). Three of the four
+The aim was zero falls under randomization harder than training. That holds in
+Arena's plant and at the training randomization in mjlab (0 of 8,192). At the
+wider stress level the failure rate is 0.04% (0.02% with the heading hold of H19:
+2 falls and 1 stop in 16,384; both figures predate the host-clip model of H21,
+which raises them to about 0.1%). Three of the four
 failed robots examined one by one (`runs/hw-01/training/diagnosis.md`) had foot
 friction of 1.8 or more, the top fifth of the stress range, so the weak corner
 of H15 is smaller than it was but not gone.
 
-## H19. Heading hold: the controller closes the heading loop the schedule leaves open
+## H19. Heading hold
 The schedule commands speeds. Played open loop in Arena's plant with sensor and
 plant offsets but no pushes (128 sessions: encoder bias up to 0.01 rad, IMU tilt
 bias up to 0.02 rad, friction 0.5 to 2.0, mass, latency), the robot kept its
@@ -327,15 +351,15 @@ the session, and `RLD2_HEADING_HOLD=0` disables it from outside.
 Same 128 sessions with the hold: heading at the end of the walk −0.08 to
 +0.09 rad, sideways −0.40 to +0.49 m (worst 0.77 m), and the two in-place turns
 end within 0.11 rad of where they started. What remains is sideways drift the
-controller cannot see without a position estimate. The mjlab judge can play the
+controller cannot see without a position estimate. The mjlab evaluator can play the
 schedule the same way (`--heading-hold`, gain and limit imported from the
-controller); the hardware bar and the checkpoint scans keep the plain schedule
+controller); the qualification threshold and the checkpoint scans keep the plain schedule
 they were frozen with.
 
-## H20. The official check runs on a native arm64 Linux CI runner; the laptop's runs are kept as they are
+## H20. Arena's simulator on a native arm64 CI runner
 `sim.sh` is a real-time test with 0.2 s deadlines on the kit's own event loop,
 feed and motor gate. On the development Mac (16 GB, swap full, other work
-running) the image built at `c82a020` completed 2 of 20 official runs; the other
+running) the image built at `c82a020` completed 2 of 20 `sim.sh` runs; the other
 18 stopped on `loop_progress`, `action_timeout`, `observation_timeout`,
 `postcheck_timeout`, `checked_command_expired` or `motor_gate_loop_timeout`, one
 of them 0.4 s before the end. None was a motion check, and in every one the
@@ -344,7 +368,7 @@ state feed itself had gaps of 75 to 270 ms. An idle container on the same
 machine measured scheduling stalls of 55 ms with nothing running. Earlier in
 the day, with the Mac quieter, development images had completed 11 of 13.
 
-So the official command now also runs where the kit expects to run: a GitHub
+So the same command now also runs where the kit expects to run: a GitHub
 Actions `ubuntu-24.04-arm` runner (`.github/workflows/arena-sim.yml`) builds the
 image from the commit, runs `bash sim.sh --seconds 60` five times and
 `--counterfactuals` once, fails unless all five standing runs report
@@ -353,7 +377,7 @@ image from the commit, runs `bash sim.sh --seconds 60` five times and
 `runs/hw-01/submission.tar` is built on the Mac; the CI image is a rebuild of
 the same commit, and `image.json` in both places records commit and policy hash.
 
-Outcome for the submitted image (`98c2307`): 5 of 5 on CI, and 5 of 5 for the
+Outcome for the image built at `98c2307`: 5 of 5 on CI, and 5 of 5 for the
 archive itself on the Mac once Docker had been restarted and the machine was
 quieter. Across the three builds the Mac completed 9 of 30 standing runs and
 the CI runner 15 of 15. A third job, `hosted-archive`, downloads the archive
@@ -363,13 +387,12 @@ The final build (`6480e4e`, H22) repeated it: 5 of 5 on the Mac, 5 of 5 for the
 CI rebuild, and 5 of 5 for the hosted archive itself, downloaded from release
 `hw-01` and matched against the sha256 in the manifest before it was run.
 
-## H21. The controller keeps its ankle requests inside the torque rating
+## H21. Torque budget on ankle pitch
 Arena's host applies its own gains, so a position target is a torque request:
-`kp × (target − q) − kd × dq`. The official report of the image built at
+`kp × (target − q) − kd × dq`. The simulator's report for the image built at
 `7fec22a` carried one warning in an undisturbed run: `joint_torque_limit`,
-ankle pitch, 39.6 N m against a 35 N m rating, 4 times. Reading it as "the ankle
-is overloaded for 8 ms" (which the first version of the run README did) was
-wrong. Measured where the kit measures it:
+ankle pitch, 39.6 N m against a 35 N m rating, 4 times. An earlier version of the run README read this as the ankle being
+overloaded for 8 ms. That was wrong. Measured where the kit measures it:
 
 * **What the plant is asked for** between commands, every 2 ms, after the
   host's clip: at most 31.9 N m in the undisturbed run. Never over the rating.
@@ -384,7 +407,7 @@ far past what the cap allows cost nothing. In Arena's simulator it is a warning.
 But the kit's checker takes `enforce_torque`, on by default and switched off only
 by the simulator, and with it a submitted command over a rating is a
 `joint_torque_limit` stop. Whether HIM's hardware host enforces it is not in the
-kit (question 7 in the write-up).
+kit (test protocol, question 7).
 
 So the controller now applies the host's own projection (`limit_torque_target`)
 to each ankle-pitch target before sending it, one step earlier and a notch
@@ -406,10 +429,10 @@ one extra control step of latency the undisturbed run still peaks at 0.93, but
 among 64 perturbed sessions without pushes one had a single ankle command at
 1.00, and with two extra steps 5 of 64 had commands up to 1.06.
 
-**Does it make the walking worse?** Not measurably, once the comparison is fair.
-The mjlab judge caps motor torque and never modelled the host's clip, which
-exists on the robot whatever the controller does. With that clip added to the
-judge (`--host-clip`), 16,384 stress-randomized robots per row:
+**Effect on walking.** None that is measurable, once the evaluator models the host.
+The mjlab evaluator caps motor torque and never modelled the host's clip, which
+exists on the robot whatever the controller does. With that clip added
+(`--host-clip`), 16,384 stress-randomized robots per row:
 
 | mjlab, stress level, heading hold | falls | motion stops | failure rate |
 |---|---|---|---|
@@ -417,14 +440,14 @@ judge (`--host-clip`), 16,384 stress-randomized robots per row:
 | host clip + ankle budget (**as deployed**) | 14 | 8 | 0.134% |
 | host clip + the same budget on all 29 joints | 14 | 7 | 0.128% |
 
-Three rows inside each other's noise. The same table says something less
-welcome about earlier evidence: the 0.018% reported for the previous image left
-the host's clip out. A far-away target holds full torque for a whole control
+The three rows are within noise of each other. The same table also corrects
+earlier evidence: the 0.018% reported for the previous image left the host's
+clip out. A far-away target holds full torque for a whole control
 step under a torque cap and only for its first instant under the host's
 projection, and at the stress level that costs about 0.1 percentage points
 whatever the controller does. At the training randomization it is still 0 of
 8,192. Training with the host's projection in the loop is the obvious next
-recipe; it was not done for this submission.
+recipe; it was not done for this release.
 
 Why ankle pitch only, at this point: that is where the requests were, and a
 change confined to two joints leaves the rest of a controller that had passed
@@ -437,7 +460,7 @@ latency, because what changes the demand in transit is foot-strike
 acceleration, which the speed does not predict), and lower fractions (0.75 and
 0.7 did not help that tail either).
 
-## H22. The torque budget covers all 29 joints: the rating for every joint, 80% of it for ankle pitch
+## H22. Torque budget on all 29 joints
 H21 left two sessions of 608, both in the hardest pushed set, in which one knee
 command reached the host asking for 1.07 and 1.01 times the knee's rating. If
 the hardware checker stops on that (H21), it is a stopped run, and a stopped run
@@ -457,15 +480,15 @@ against the build of H21, same seeds:
 | largest request / rating, any joint, 608 sessions | 1.07 (knee) | 0.99 (knee) |
 | the two knee sessions: tilt peak, thrash peak | 0.249, 1.633 and 0.269, 1.010 | 0.249, 1.633 and 0.269, 1.008 |
 | undisturbed run: speeds, turn rate, end position, warnings | 0.343, 0.573, 0.396; 4.27 m, 0.63 m; none | the same |
-| official `sim.sh`, the archive on the Mac | 5 of 5, no warnings | 5 of 5, no warnings |
-| official `sim.sh`, arm64 Linux CI | 5 of 5, no warnings | 5 of 5, no warnings |
+| Arena's `sim.sh`, the archive on the Mac | 5 of 5, no warnings | 5 of 5, no warnings |
+| Arena's `sim.sh`, arm64 Linux CI | 5 of 5, no warnings | 5 of 5, no warnings |
 | policy step in the arm64 container | 0.24 ms | 0.24 ms |
-| mjlab stress judge with the host clip, 40 seeds, 81,920 robots each | 48 falls, 40 stops (0.107%) | 43 falls, 43 stops (0.105%) |
+| mjlab stress evaluation with the host clip, 40 seeds × 2,048 simulated robots each | 48 falls, 40 stops (0.107%) | 43 falls, 43 stops (0.105%) |
 | the same at the training randomization, 8,192 robots | 0 | 0 |
 | the same with 0.5 m/s kicks, 2,048 robots | 11 | 12 |
 
-The judge does not repeat to the robot (H14), so its row needed more robots than
-usual to mean anything: on the first 8 seeds the two builds scored 19 and 22
+The evaluator is not repeatable robot for robot (H14), so its row needed more
+robots than usual to mean anything: on the first 8 seeds the two builds scored 19 and 22
 failures, and the H21 build had scored 22 on those same seeds a day earlier. At
 40 seeds the difference is 2 in 88, against a standard error of 13.
 
@@ -491,9 +514,9 @@ matrix, `runs/hw-01/sensitivity/`):
 | +2 steps, all joints at 90% | 125 of 128 | 21 | 75 |
 
 The budget is computed from the joint state the controller saw, and by the time
-a late command arrives a shoved robot's joints have moved. So the honest claim
-is narrow: at the simulator's latency no command asked any joint for more than
-its rating in 608 perturbed sessions; with more latency and a hard disturbance,
-some still do. Whether the checker stops on it, and what the latency is, are
-questions 7 and 3 in the write-up.
+a late command arrives a shoved robot's joints have moved. The claim is therefore
+limited to this: at the simulator's latency no command asked any joint for more
+than its rating in 608 perturbed sessions. With more latency and a hard
+disturbance, some do. Whether the checker stops on it, and what the latency is,
+are questions 7 and 3 in the test protocol.
 
