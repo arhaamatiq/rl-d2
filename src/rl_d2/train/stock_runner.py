@@ -1,3 +1,8 @@
+# Portions of this file are derived from rsl_rl 5.4.2 (rsl_rl/runners/on_policy_runner.py, OnPolicyRunner.learn).
+# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION. All rights reserved.
+# SPDX-License-Identifier: BSD-3-Clause (licenses/rsl_rl-BSD-3-Clause.txt)
+# Everything else in the file is part of rl-d2 and licensed under Apache-2.0.
+
 """Stock runner under the harness.
 
 ``TimedVelocityRunner.learn`` is rsl_rl 5.4.2's ``OnPolicyRunner.learn`` line for
