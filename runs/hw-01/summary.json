@@ -256,6 +256,43 @@
    "stand_err": 0.09374178200960159
   }
  ],
+ "cohorts": [
+  {
+   "cohort": "standard perturbations, three pushes per session",
+   "sessions": 320,
+   "passed": 320,
+   "sessions_with_a_command_over_a_rating": 0,
+   "in_matrix": true
+  },
+  {
+   "cohort": "harder pushes",
+   "sessions": 160,
+   "passed": 160,
+   "sessions_with_a_command_over_a_rating": 0,
+   "in_matrix": true
+  },
+  {
+   "cohort": "no pushes",
+   "sessions": 128,
+   "passed": 128,
+   "sessions_with_a_command_over_a_rating": 0,
+   "in_matrix": true
+  },
+  {
+   "cohort": "no pushes, 1 and 2 extra control steps of latency",
+   "sessions": 128,
+   "passed": 128,
+   "sessions_with_a_command_over_a_rating": 6,
+   "in_matrix": false
+  },
+  {
+   "cohort": "harder pushes, 1 and 2 extra control steps of latency",
+   "sessions": 256,
+   "passed": 255,
+   "sessions_with_a_command_over_a_rating": 112,
+   "in_matrix": false
+  }
+ ],
  "harness": {
   "harness_hanging_arms": {
    "runs": 1,

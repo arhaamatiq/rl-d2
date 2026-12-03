@@ -3,9 +3,9 @@
   python3 deploy/arena/tools/summarize_run.py runs/hw-01
 
 Reads what the other tools wrote under the run directory (image.json, selftest.json,
-stress evaluations, harness results, the kit simulator's reports) and prints the result
-tables used in the run README. Nothing is typed by hand, so the README cannot drift from
-the artifacts. Standard library only.
+stress_eval/, harness/, the kit simulator's reports) and prints the result tables the
+run README quotes. Nothing is typed by hand, so the README cannot drift from the
+artifacts. Standard library only.
 """
 
 from __future__ import annotations
@@ -21,6 +21,11 @@ def load(path: Path):
 
 def fmt(x, digits=3):
   return "n/a" if x is None else f"{x:.{digits}f}"
+
+
+def results(run: Path, sub: str, pattern: str) -> list[Path]:
+  """Result files in run/sub/, or directly in run/ (the layout of builds before hw-01's last)."""
+  return sorted((run / sub).glob(pattern)) or sorted(run.glob(pattern))
 
 
 def stress_row(name: str, d: dict) -> str:
@@ -78,9 +83,13 @@ def main() -> None:
     })
   if rows:
     out["training"] = rows
-    lines += ["### Training runs and time to the hardware bar", "",
+    lines += ["### Training runs: first passage of the simulation qualification threshold", "",
+              "The threshold requires zero failures among 2,048 simulated robots, which is at the noise floor of "
+              "a batch that size: a run first passes early and most of its later checkpoints then miss by a few "
+              "robots. The time below is therefore a first-passage time, not a convergence time, and the pooled "
+              "failure rate is the steadier figure.", "",
               "| run | recipe | seed | cold start | first checkpoint to pass: wall clock | training time only | iteration | "
-              "later checkpoints passing | pooled failures, checkpoints past 10 min |",
+              "checkpoints past 10 min that pass | pooled failures, checkpoints past 10 min |",
               "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
       rate = 100 * r["pooled_failures_after_10min"] / max(r["pooled_robots_after_10min"], 1)
@@ -91,8 +100,8 @@ def main() -> None:
         f"{r['pooled_failures_after_10min']} of {r['pooled_robots_after_10min']} ({rate:.2f}%) |")
     lines.append("")
 
-  # ---- stress evaluation of the submitted checkpoint --------------------------------
-  stress = [(p.stem, load(p)) for p in sorted(run.glob("stress_eval*.json"))]
+  # ---- stress evaluation of the released checkpoint ---------------------------------
+  stress = [(p.stem, load(p)) for p in results(run, "stress_eval", "stress_eval*.json")]
   if stress:
     def mode(d):
       hold, budget, host = (bool(d.get(k)) for k in ("heading_hold", "torque_projection", "host_clip"))
@@ -110,14 +119,15 @@ def main() -> None:
       groups.setdefault((mode(d), d["level"], bool(d["pushes"])), []).append(d)
     order = sorted(groups, key=lambda k: (rank[k[0]], k[2], k[1] != "stress"))
     out["stress"] = []
-    lines += ["### Submitted checkpoint in mjlab (GPU), run-1 schedule", "",
-              "`stress` is wider than training in every quantity except foot friction; `train` is the "
+    lines += ["### Released checkpoint in mjlab (GPU), test schedule", "",
+              "Every count is of simulated robot instances (seeds × 2,048). "
+              "`stress` is wider than training in every physical and sensor parameter except foot friction; `train` is the "
               "training randomization without its pushes. \"As deployed\" is the robot behind Arena's host: the "
               "controller's heading hold and torque budget, then the host's own projection of every target "
               "to 90% of the joint's rating. \"Host clip, no torque budget\" is the same without the controller's "
               "budget, to show what that budget costs. \"Plain schedule\" is the training environment's own "
-              "actuator model (torque capped, no host clip), which is how the hardware bar was frozen.", "",
-              "| schedule | randomization | pushes | robots | falls | thrash stops | base-rotation stops | failure rate | "
+              "actuator model (torque capped, no host clip), which is how the qualification threshold was frozen.", "",
+              "| schedule | randomization | pushes | simulated robots | falls | thrash stops | base-rotation stops | failure rate | "
               "walk error m/s | turn error rad/s | stand error m/s | seeds |",
               "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for key in order:
@@ -159,7 +169,8 @@ def main() -> None:
                 f"| peak joint torque, fraction of profile rating | {fmt(m['torque_peak_fraction_of_limit']['worst'], 2)} "
                 f"({m['torque_peak_fraction_of_limit']['joint']}) | {fmt(m['torque_peak_fraction_of_limit']['p50'], 2)} median | "
                 "training caps torque at 0.90 of the rating, the host's clip |",
-                f"| distance to a joint limit | {fmt(m['joint_limit_margin_rad']['worst'])} rad "
+                f"| distance to a joint limit (negative: past the modelled limit) | "
+                f"{fmt(m['joint_limit_margin_rad']['worst'])} rad "
                 f"({m['joint_limit_margin_rad']['joint']}) | {fmt(m['joint_limit_margin_rad']['p01'])} rad, 1st percentile | 0 |",
                 f"| peak joint speed, fraction of rating | {fmt(m['joint_speed_peak_fraction_of_rating']['worst'], 2)} "
                 f"({m['joint_speed_peak_fraction_of_rating']['joint']}) | "
@@ -171,10 +182,46 @@ def main() -> None:
                 f"| pelvis tilt | {fmt(m['tilt_rad']['worst'], 2)} rad | {fmt(m['tilt_rad']['p99'], 2)} rad, 99th | 1.0 rad |", ""]
 
   # ---- kit plant, in-process ----------------------------------------------------------
-  harness = {p.stem: load(p) for p in sorted(run.glob("harness_*.json"))}
+  harness = {p.stem: load(p) for p in results(run, "harness", "harness_*.json")}
   if harness:
-    lines += ["### Arena's plant and checker, in-process replica", "",
-              "Handoff columns are the worst values in the 3 s after the host hands over, command still \"stand\".",
+    lines += ["### Arena's plant and checker, in-process replica", ""]
+    sens = {q_.stem: load(q_) for q_ in sorted((run / "sensitivity").glob("harness_*.json"))}
+    pooled = {**harness, **sens}
+    cohorts = [
+      ("standard perturbations, three pushes per session", ["harness_seeds", "harness_seeds_1000_up"], True),
+      ("harder pushes", ["harness_seeds_hard", "harness_seeds_hard_1000_up"], True),
+      ("no pushes", ["harness_no_pushes"], True),
+      ("no pushes, 1 and 2 extra control steps of latency",
+       ["harness_no_pushes_latency_plus_1_step", "harness_no_pushes_latency_plus_2_steps"], False),
+      ("harder pushes, 1 and 2 extra control steps of latency",
+       ["harness_seeds_hard_1000_up_latency_plus_1_step", "harness_seeds_hard_1000_up_latency_plus_2_steps"], False),
+    ]
+
+    def tally(names):
+      rs = [r for n_ in names for r in pooled.get(n_, [])]
+      over = sum(1 for r in rs if r["margins"] and r["margins"].get("request_commands_over_rating", 0) > 0)
+      return len(rs), sum(r["passed"] for r in rs), over
+
+    rows_c = [(label, tally(names), core) for label, names, core in cohorts if any(n_ in pooled for n_ in names)]
+    if rows_c:
+      out["cohorts"] = [{"cohort": label, "sessions": t[0], "passed": t[1],
+                         "sessions_with_a_command_over_a_rating": t[2], "in_matrix": core} for label, t, core in rows_c]
+      core_t = [t for _, t, core in rows_c if core]
+      lines += ["Perturbed sessions by cohort. The qualification matrix is the first three rows; the latency rows "
+                "add delay beyond the simulator's own and are reported apart from it.", "",
+                "| cohort | sessions | passed | sessions with a command over a joint's torque rating |",
+                "|---|---|---|---|"]
+      for label, t, core in rows_c:
+        if not core and core_t:
+          lines.append(f"| **qualification matrix** | **{sum(t_[0] for t_ in core_t)}** | "
+                       f"**{sum(t_[1] for t_ in core_t)}** | **{sum(t_[2] for t_ in core_t)}** |")
+          core_t = []
+        lines.append(f"| {label} | {t[0]} | {t[1]} | {t[2]} |")
+      if core_t:
+        lines.append(f"| **qualification matrix** | **{sum(t_[0] for t_ in core_t)}** | "
+                     f"**{sum(t_[1] for t_ in core_t)}** | **{sum(t_[2] for t_ in core_t)}** |")
+      lines.append("")
+    lines += ["Per result file. Handoff columns are the worst values in the 3 s after the host hands over, command still \"stand\".",
               "",
               "| case | runs | pass | peak torque / rating | thrash peak (limit 1.5) | tilt peak rad | "
               "handoff tilt rad | handoff speed m/s | handoff drift m | runs with warnings |",
@@ -217,13 +264,14 @@ def main() -> None:
               "above 1.0 the simulator records a warning, and the kit's checker can be configured to stop. "
               "\"In the plant\" is the demand between commands, every 2 ms, after the host's own clip at 0.9.", "",
               "| case | requested, worst command | runs with a command over the rating | such commands | "
-              "in the plant, peak | time over the rating per run: median | worst run | smallest joint-limit margin |",
+              "in the plant, peak | time over the rating per run: median | worst run | "
+              "smallest joint-limit margin (negative: past the limit) |",
               "|---|---|---|---|---|---|---|---|"]
     for name, (request, over_runs, over_cmds, demand, med, worst, jl) in ankle.items():
       lines.append(f"| {name.replace('harness_', '').replace('_', ' ')} | {fmt(request, 2)} | {over_runs} | {over_cmds} | "
                    f"{fmt(demand, 2)} | {med} ms | {worst} ms | {fmt(jl)} rad |")
     lines.append("")
-    sensitivity = {q_.stem: load(q_) for q_ in sorted((run / "sensitivity").glob("harness_*.json"))}
+    sensitivity = sens
     if sensitivity:
       out["sensitivity"] = {}
       lines += ["Outside the matrix: the hardest pushes together with extra latency. Sessions fail here, and "
@@ -281,9 +329,9 @@ def main() -> None:
       lines += ["", f"End of the 60 s run: {p[0]:.2f} m ahead of the start, {p[1]:+.2f} m to the side.", ""]
 
   # ---- official simulator ---------------------------------------------------------------
-  # The run directory itself holds the runs of the submitted archive on the build machine;
+  # The run directory itself holds the runs of the release archive on the build machine;
   # ci/ holds the outputs of the arm64 Linux CI job (a rebuild of the same commit).
-  venues = [("", run, "the submitted archive, on the machine that built it"),
+  venues = [("", run, "the release archive, on the machine that built it"),
             ("hosted/", run / "hosted", "the hosted archive, downloaded by the arm64 Linux CI runner"),
             ("ci/", run / "ci", "a rebuild of the same commit, on the arm64 Linux CI runner")]
   for prefix, base, label in venues:

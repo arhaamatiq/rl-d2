@@ -18,19 +18,21 @@ Python 3.8.10, NumPy 1.17.4, network [98, 512, 256, 128, 29].
 | policy forward pass | 0.236 ms | 0.275 ms | 0.369 ms | 200 ms |
 | whole controller tick | 0.335 ms | 0.412 ms | 0.887 ms | 200 ms |
 
-### Training runs and time to the hardware bar
+### Training runs: first passage of the simulation qualification threshold
 
-| run | recipe | seed | cold start | first checkpoint to pass: wall clock | training time only | iteration | later checkpoints passing | pooled failures, checkpoints past 10 min |
+The threshold requires zero failures among 2,048 simulated robots, which is at the noise floor of a batch that size: a run first passes early and most of its later checkpoints then miss by a few robots. The time below is therefore a first-passage time, not a convergence time, and the pooled failure rate is the steadier figure.
+
+| run | recipe | seed | cold start | first checkpoint to pass: wall clock | training time only | iteration | checkpoints past 10 min that pass | pooled failures, checkpoints past 10 min |
 |---|---|---|---|---|---|---|---|---|
 | `hw_v1_s0` | hw_v1 | 0 | 79 s | 8.9 min | 7.6 min | 996 | 5 of 38 | 78 of 77824 (0.10%) |
 | `hw_v3_s0` | hw_v3 | 0 | 80 s | 6.9 min | 5.6 min | 727 | 6 of 39 | 48 of 79872 (0.06%) |
 | `hw_v3_s1` | hw_v3 | 1 | 121 s | 13.1 min | 11.1 min | 1430 | 13 of 47 | 46 of 96256 (0.05%) |
 
-### Submitted checkpoint in mjlab (GPU), run-1 schedule
+### Released checkpoint in mjlab (GPU), test schedule
 
-`stress` is wider than training in every quantity except foot friction; `train` is the training randomization without its pushes. "As deployed" is the robot behind Arena's host: the controller's heading hold and torque budget, then the host's own projection of every target to 90% of the joint's rating. "Host clip, no torque budget" is the same without the controller's budget, to show what that budget costs. "Plain schedule" is the training environment's own actuator model (torque capped, no host clip), which is how the hardware bar was frozen.
+Every count is of simulated robot instances (seeds × 2,048). `stress` is wider than training in every physical and sensor parameter except foot friction; `train` is the training randomization without its pushes. "As deployed" is the robot behind Arena's host: the controller's heading hold and torque budget, then the host's own projection of every target to 90% of the joint's rating. "Host clip, no torque budget" is the same without the controller's budget, to show what that budget costs. "Plain schedule" is the training environment's own actuator model (torque capped, no host clip), which is how the qualification threshold was frozen.
 
-| schedule | randomization | pushes | robots | falls | thrash stops | base-rotation stops | failure rate | walk error m/s | turn error rad/s | stand error m/s | seeds |
+| schedule | randomization | pushes | simulated robots | falls | thrash stops | base-rotation stops | failure rate | walk error m/s | turn error rad/s | stand error m/s | seeds |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | as deployed | stress | none | 81920 | 43 | 7 | 36 | 0.105% | 0.155 | 0.188 | 0.097 | 9001–9040 |
 | as deployed | train | none | 8192 | 0 | 0 | 0 | 0.000% | 0.097 | 0.133 | 0.077 | 9001–9004 |
@@ -52,7 +54,7 @@ Margins over the surviving robots of the first stress batch (worst robot, and ty
 | quantity | worst | typical | limit |
 |---|---|---|---|
 | peak joint torque, fraction of profile rating | 0.90 (right_ankle_pitch) | 0.82 median | training caps torque at 0.90 of the rating, the host's clip |
-| distance to a joint limit | -0.045 rad (right_ankle_pitch) | 0.000 rad, 1st percentile | 0 |
+| distance to a joint limit (negative: past the modelled limit) | -0.045 rad (right_ankle_pitch) | 0.000 rad, 1st percentile | 0 |
 | peak joint speed, fraction of rating | 1.22 (right_knee) | 0.85, 99th percentile | 1.0 (a warning on Arena) |
 | thrash score, momentary | 2.09 | 0.75 median, 1.36 99th | 1.5 held for 0.5 s |
 | base angular speed | 4.09 rad/s | | 6.0 rad/s |
@@ -60,7 +62,18 @@ Margins over the surviving robots of the first stress batch (worst robot, and ty
 
 ### Arena's plant and checker, in-process replica
 
-Handoff columns are the worst values in the 3 s after the host hands over, command still "stand".
+Perturbed sessions by cohort. The qualification matrix is the first three rows; the latency rows add delay beyond the simulator's own and are reported apart from it.
+
+| cohort | sessions | passed | sessions with a command over a joint's torque rating |
+|---|---|---|---|
+| standard perturbations, three pushes per session | 320 | 320 | 0 |
+| harder pushes | 160 | 160 | 0 |
+| no pushes | 128 | 128 | 0 |
+| **qualification matrix** | **608** | **608** | **0** |
+| no pushes, 1 and 2 extra control steps of latency | 128 | 128 | 6 |
+| harder pushes, 1 and 2 extra control steps of latency | 256 | 255 | 112 |
+
+Per result file. Handoff columns are the worst values in the 3 s after the host hands over, command still "stand".
 
 | case | runs | pass | peak torque / rating | thrash peak (limit 1.5) | tilt peak rad | handoff tilt rad | handoff speed m/s | handoff drift m | runs with warnings |
 |---|---|---|---|---|---|---|---|---|---|
@@ -79,7 +92,7 @@ Handoff columns are the worst values in the 3 s after the host hands over, comma
 
 Torque, as fractions of each joint's rating (the tightest joint is ankle pitch throughout). "Requested" is the PD demand of each submitted command at the moment the host receives it: above 1.0 the simulator records a warning, and the kit's checker can be configured to stop. "In the plant" is the demand between commands, every 2 ms, after the host's own clip at 0.9.
 
-| case | requested, worst command | runs with a command over the rating | such commands | in the plant, peak | time over the rating per run: median | worst run | smallest joint-limit margin |
+| case | requested, worst command | runs with a command over the rating | such commands | in the plant, peak | time over the rating per run: median | worst run | smallest joint-limit margin (negative: past the limit) |
 |---|---|---|---|---|---|---|---|
 | hanging arms | 0.80 | 0 | 0 | 0.86 | 0 ms | 0 ms | 0.447 rad |
 | latency plus 1 step | 0.93 | 0 | 0 | 0.90 | 0 ms | 0 ms | 0.441 rad |
@@ -127,7 +140,7 @@ Tracking in Arena's plant, nominal run (mean over each segment after 1.5 s):
 
 End of the 60 s run: 4.27 m ahead of the start, +0.63 m to the side.
 
-### The kit's own simulator, `bash sim.sh --seconds 60`: the submitted archive, on the machine that built it
+### The kit's own simulator, `bash sim.sh --seconds 60`: the release archive, on the machine that built it
 
 5 of 5 runs reported `simulation_checks_complete`. Image `sha256:7d9d820a4cd495a4084a286ccfad079768351ef21b2e584c404a95c902ffd025`, commit `6480e4eeff53`, policy `882e8cecf5b9`.
 
@@ -139,7 +152,7 @@ End of the 60 s run: 4.27 m ahead of the start, +0.63 m to the side.
 | sim/run-04 | simulation_checks_complete | within_limits |  | 60.0 | 2.0 | 3001 | 0 |
 | sim/run-05 | simulation_checks_complete | within_limits |  | 59.9 | 2.0 | 2996 | 0 |
 
-### The kit's own simulator, `bash sim.sh --seconds 60 --counterfactuals`: the submitted archive, on the machine that built it
+### The kit's own simulator, `bash sim.sh --seconds 60 --counterfactuals`: the release archive, on the machine that built it
 
 `sim-cf/run-01`: builder-check `review_required`.
 
