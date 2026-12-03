@@ -1,4 +1,4 @@
-"""Apply the calibration rule (DECISIONS.md D6) and freeze the bar.
+"""Apply the calibration rule (docs/methodology.md, D6) and freeze the bar.
 
   python scripts/calibrate_bar.py runs/calib/stock_s100 runs/calib/stock_s101 runs/calib/stock_s102 --freeze
 

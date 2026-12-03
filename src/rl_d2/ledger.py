@@ -1,6 +1,6 @@
-"""The metrics ledger: the only source of numbers for the write-up.
+"""The metrics ledger: the single source for every number quoted in the docs.
 
-``results/ledger.jsonl`` is append-only; ``LEDGER.md`` is rendered from it.
+``results/ledger.jsonl`` is append-only; ``docs/results.md`` is rendered from it.
 
   rld2-ledger add --id T0 --metric time_to_bar --value 1234.5 --unit s ...
   rld2-ledger runs --id T0 --metric time_to_bar --runs runs/official/stock_s{0..4} ...
@@ -19,7 +19,7 @@ from pathlib import Path
 from rl_d2.bar import REPO_ROOT
 
 LEDGER = REPO_ROOT / "results" / "ledger.jsonl"
-LEDGER_MD = REPO_ROOT / "LEDGER.md"
+LEDGER_MD = REPO_ROOT / "docs" / "results.md"
 COLUMNS = ["id", "metric", "value", "unit", "seeds", "median_iqr", "command", "commit", "gpu", "date", "artifact"]
 
 
@@ -62,10 +62,17 @@ def _fmt(v) -> str:
 
 def render() -> str:
   out = [
-    "# Ledger",
+    "# Results ledger",
     "",
-    "Every number in the README and write-up comes from this table. Rendered from",
-    "`results/ledger.jsonl` by `rld2-ledger render`; edit the jsonl, never this file.",
+    "Every number quoted in the README and in `docs/` traces to a row of this table: the",
+    "command that produced it, the commit it ran at, the host, and the raw artifact.",
+    "Rendered from `results/ledger.jsonl` by `rld2-ledger render`; edit the jsonl, not this file.",
+    "",
+    "Row groups: V parity checks, B evaluation threshold, T0 stock baseline, A1 Track A,",
+    "S speedups, P profiles, D two-GPU runs, AB ablation rows, R fresh-instance reproduction.",
+    "T0 and A1 are the 5-seed reference runs; scripts and result directories from that",
+    "session name them `official`. Run records written before the project was renamed",
+    "show the package under its working name, `babysteps`.",
     "",
     "| " + " | ".join(COLUMNS) + " |",
     "|" + "---|" * len(COLUMNS),
@@ -73,6 +80,7 @@ def render() -> str:
   for r in rows():
     out.append("| " + " | ".join(_fmt(r.get(c, "")).replace("|", "\\|") for c in COLUMNS) + " |")
   text = "\n".join(out) + "\n"
+  LEDGER_MD.parent.mkdir(parents=True, exist_ok=True)
   LEDGER_MD.write_text(text)
   return text
 

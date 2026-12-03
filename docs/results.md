@@ -1,7 +1,14 @@
-# Ledger
+# Results ledger
 
-Every number in the README and write-up comes from this table. Rendered from
-`results/ledger.jsonl` by `rld2-ledger render`; edit the jsonl, never this file.
+Every number quoted in the README and in `docs/` traces to a row of this table: the
+command that produced it, the commit it ran at, the host, and the raw artifact.
+Rendered from `results/ledger.jsonl` by `rld2-ledger render`; edit the jsonl, not this file.
+
+Row groups: V parity checks, B evaluation threshold, T0 stock baseline, A1 Track A,
+S speedups, P profiles, D two-GPU runs, AB ablation rows, R fresh-instance reproduction.
+T0 and A1 are the 5-seed reference runs; scripts and result directories from that
+session name them `official`. Run records written before the project was renamed
+show the package under its working name, `babysteps`.
 
 | id | metric | value | unit | seeds | median_iqr | command | commit | gpu | date | artifact |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -45,14 +52,14 @@ Every number in the README and write-up comes from this table. Rendered from
 | P1-iter | track_a: seconds per iteration under the profiler | 0.356 | s | 0 |  | scripts/profile_pair.sh track_a | e94d1df | RTX 4090 + Ryzen 9 7950X | 2026-11-12 | results/profiles/track_a.json |
 | D1 | track_a on 2 GPUs (DDP, 4096 envs/GPU): time-to-bar | 4.22 | min | 0,1,2 | 4.22 [3.97, 4.22] | scripts/train_ddp.sh 2 track_a <seed> runs/ddp_official/track_a_2gpu_s<seed> 7 | d6534e1 | 2x RTX 4090 (PCIe) + Ryzen 9 7950X | 2026-11-12 | results/ddp/track_a_2gpu_s*/ |
 | D2 | track_a on 2 GPUs: iterations to first pass | 518 | iterations | 0,1,2 | 518.00 [480.50, 519.00] | (as D1) | d6534e1 | 2x RTX 4090 (PCIe) + Ryzen 9 7950X | 2026-11-12 | results/ddp/ |
-| D3 | DDP throughput scaling efficiency: (2-GPU samples/s) / (2 x 1-GPU samples/s), track_a | 97.6 | % | 0,1,2 vs official 0 | s/iter 1 GPU 0.3994, 2 GPUs 0.4092 | median iter_s of iterations.jsonl (iterations 50+) | d6534e1 | 2x RTX 4090 (PCIe) + Ryzen 9 7950X | 2026-11-12 | results/ddp/, results/official/track_a_s0/ |
+| D3 | DDP throughput scaling efficiency: (2-GPU samples/s) / (2 x 1-GPU samples/s), track_a | 97.6 | % | 0,1,2 vs reference seed 0 | s/iter 1 GPU 0.3994, 2 GPUs 0.4092 | median iter_s of iterations.jsonl (iterations 50+) | d6534e1 | 2x RTX 4090 (PCIe) + Ryzen 9 7950X | 2026-11-12 | results/ddp/, results/official/track_a_s0/ |
 | D4 | DDP time-to-bar speedup, 2 GPUs vs 1 (median ratio) | 1.11 | x | 0,1,2 / 0-4 |  | ratio of rows A1 and D1 | d6534e1 | 2x RTX 4090 (PCIe) + Ryzen 9 7950X | 2026-11-12 | results/ddp/ |
 | AB1 | ablation row 1: + whole rollout and PPO update as CUDA graphs (same hyperparameters) - time-to-bar | 9.75 | min | 0,1,2 | 9.75 [9.49, 9.84] | scripts/run_queue.sh runs/ablation graph_stock:<seed>:<budget> | d6534e1 | RTX 4090 + Ryzen 9 7950X | 2026-11-12 | results/ablation/graph_stock_s*/ |
 | AB2 | ablation row 2: + KL target 0.01 -> 0.02 - time-to-bar | 10.21 | min | 0,1,2 | 10.21 [9.73, 10.46] | scripts/run_queue.sh runs/ablation abl_kl02:<seed>:<budget> | d6534e1 | RTX 4090 + Ryzen 9 7950X | 2026-11-12 | results/ablation/abl_kl02_s*/ |
 | AB3 | ablation row 3: + left-right symmetry augmentation - time-to-bar | 9.2 | min | 0,1,2 | 9.20 [8.45, 9.71] | scripts/run_queue.sh runs/ablation abl_kl02_sym:<seed>:<budget> | d6534e1 | RTX 4090 + Ryzen 9 7950X | 2026-11-12 | results/ablation/abl_kl02_sym_s*/ |
 | AB4 | ablation row 4: + 8 PPO epochs (was 5) - time-to-bar | 7.74 | min | 0,1,2 | 7.74 [7.48, 8.50] | scripts/run_queue.sh runs/ablation abl_kl02_sym_e8:<seed>:<budget> | d6534e1 | RTX 4090 + Ryzen 9 7950X | 2026-11-12 | results/ablation/abl_kl02_sym_e8_s*/ |
 | AB5 | ablation row 5: + bf16 autocast in the update - time-to-bar | 7.2 | min | 0,1,2 | 7.20 [6.95, 7.23] | scripts/run_queue.sh runs/ablation abl_kl02_sym_e8_bf16:<seed>:<budget> | d6534e1 | RTX 4090 + Ryzen 9 7950X | 2026-11-12 | results/ablation/abl_kl02_sym_e8_bf16_s*/ |
-| R1 | fresh-pod reproduction of Track A (independent verifier, matched host class): time-to-bar | 5.15 | min | 0,1,2,3,4 | 5.15 [4.66, 5.65]; per seed 4.64, 5.65, 4.66, 5.15, 5.66 | HEADLINE_BUDGET=8 bash scripts/reproduce.sh headline | 567f480 | RTX 4090 + Ryzen 9 7950X (fresh pod) | 2026-11-12 | results/verify/headline/ |
-| R2 | fresh-pod reproduction vs official median (rule: within 10%) | 9.8 | % slower | 0,1,2,3,4 | 5.153 vs 4.694 | ratio of rows R1 and A1 | 567f480 |  | 2026-11-12 | results/verify/REPORT.md |
-| R3 | Track A speedup using the reproduction median (T0 / R1) | 2.57 | x | 0,1,2,3,4 | 13.26 / 5.15 | ratio of rows T0 and R1 | 567f480 |  | 2026-11-12 | results/verify/REPORT.md |
-| R4 | re-judge of official checkpoints: first-pass agreement (8 of 10 observed) | 7/8 | runs | stock 0-4, track_a 0-2 | track_a_s1: official k=9, re-judged k=8 (borderline) | python -m rl_d2.eval.time_to_bar --run <copy of official run> | 567f480 | RTX 4090 + Ryzen 9 7950X (fresh pod) | 2026-11-12 | results/verify/REPORT.md (re-judge section) |
+| R1 | fresh-instance reproduction of Track A (new pod, matched host class): time-to-bar | 5.15 | min | 0,1,2,3,4 | 5.15 [4.66, 5.65]; per seed 4.64, 5.65, 4.66, 5.15, 5.66 | HEADLINE_BUDGET=8 bash scripts/reproduce.sh headline | 567f480 | RTX 4090 + Ryzen 9 7950X (fresh pod) | 2026-11-12 | results/verify/headline/ |
+| R2 | fresh-instance reproduction vs reference-run median (rule: within 10%) | 9.8 | % slower | 0,1,2,3,4 | 5.153 vs 4.694 | ratio of rows R1 and A1 | 567f480 |  | 2026-11-12 | results/verify/README.md |
+| R3 | Track A speedup using the reproduction median (T0 / R1) | 2.57 | x | 0,1,2,3,4 | 13.26 / 5.15 | ratio of rows T0 and R1 | 567f480 |  | 2026-11-12 | results/verify/README.md |
+| R4 | re-evaluation of reference-run checkpoints: first-pass agreement (8 of 10 observed) | 7/8 | runs | stock 0-4, track_a 0-2 | track_a_s1: reference run k=9, re-evaluated k=8 (borderline) | python -m rl_d2.eval.time_to_bar --run <copy of official run> | 567f480 | RTX 4090 + Ryzen 9 7950X (fresh pod) | 2026-11-12 | results/verify/README.md (re-evaluation section) |

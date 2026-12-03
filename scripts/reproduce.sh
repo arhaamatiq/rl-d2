@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-command reproduction (also the Docker entrypoint).
-#   scripts/reproduce.sh headline   # Track A record: 5 seeds, cold start, eval, median/IQR
+#   scripts/reproduce.sh headline   # Track A: 5 seeds, cold start, eval, median/IQR
 #   scripts/reproduce.sh baseline   # stock T0: 5 seeds
 #   scripts/reproduce.sh quick      # 1 seed of the headline recipe (~smoke test)
 # Results land in runs/repro/ and a summary in runs/repro/summary.json.

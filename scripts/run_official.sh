@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Official measurement: cold-start training for each seed, one at a time on this
+# Reference measurement: cold-start training for each seed, one at a time on this
 # GPU, then offline evaluation of every run against the frozen bar.
 #   scripts/run_official.sh <recipe> <budget_min> <out_dir> <seed> [seed...] [-- extra launch args]
 set -euo pipefail

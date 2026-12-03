@@ -6,7 +6,7 @@ vendored except where noted in the rsl_rl section.
 
 | Project | License | Repository | License file | Use here |
 | --- | --- | --- | --- | --- |
-| mjlab | Apache-2.0 | https://github.com/mujocolab/mjlab | https://github.com/mujocolab/mjlab/blob/main/LICENSE | Task definitions, environments and the G1 flat-terrain velocity task used for training and for the frozen bar. |
+| mjlab | Apache-2.0 | https://github.com/mujocolab/mjlab | https://github.com/mujocolab/mjlab/blob/main/LICENSE | Task definitions, environments and the G1 flat-terrain velocity task used for training and for the frozen evaluation. |
 | rsl_rl | BSD-3-Clause | https://github.com/leggedrobotics/rsl_rl | https://github.com/leggedrobotics/rsl_rl/blob/main/LICENSE | PPO implementation and actor/critic models used by the stock baseline. |
 | MuJoCo | Apache-2.0 | https://github.com/google-deepmind/mujoco | https://github.com/google-deepmind/mujoco/blob/main/LICENSE | Physics engine; also the CPU simulator for the sim-to-sim check. |
 | MuJoCo Warp | Apache-2.0 | https://github.com/google-deepmind/mujoco_warp | https://github.com/google-deepmind/mujoco_warp/blob/main/LICENSE | GPU-batched MuJoCo used for training and evaluation. |
@@ -26,7 +26,8 @@ the model files; it loads them from the installed mjlab package.
 ## Code derived from rsl_rl
 
 Two files reproduce the logic of rsl_rl 5.4.2 and are derived from it under
-BSD-3-Clause (license linked above):
+BSD-3-Clause. Each carries the upstream copyright notice in its header, and the
+license text is in [`licenses/rsl_rl-BSD-3-Clause.txt`](licenses/rsl_rl-BSD-3-Clause.txt):
 
 - `src/rl_d2/train/stock_runner.py` follows `OnPolicyRunner.learn`.
 - `src/rl_d2/systems/graphed_ppo.py` follows `PPO.update`.
@@ -47,6 +48,6 @@ numerical parity against the original (`tests/test_graphed_ppo_parity.py`).
 
 ## Related work
 
-Holosoma (https://github.com/amazon-far/holosoma) is a humanoid training framework
-that serves as the reference for Track B. It is related work only: no code from it is
-included or required. License: see repository LICENSE.
+Holosoma (https://github.com/amazon-far/holosoma) is a humanoid training framework and
+the natural reference point for an off-policy (Track B) recipe. It is related work
+only: no code from it is included or required.

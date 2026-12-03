@@ -1,3 +1,8 @@
+# Portions of this file are derived from rsl_rl 5.4.2 (rsl_rl/algorithms/ppo.py, PPO.update).
+# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION. All rights reserved.
+# SPDX-License-Identifier: BSD-3-Clause (licenses/rsl_rl-BSD-3-Clause.txt)
+# Everything else in the file is part of rl-d2 and licensed under Apache-2.0.
+
 """rsl_rl 5.4.2 ``PPO.update`` rewritten so the whole update is one CUDA graph.
 
 Same math, same order of operations:
